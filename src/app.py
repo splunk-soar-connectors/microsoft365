@@ -25,7 +25,7 @@ from html import unescape
 from logging import DEBUG, Filter, LogRecord, getLogger as get_standard_logger
 
 from bs4 import BeautifulSoup
-from pydantic import ValidationError
+from pydantic import ValidationError, field_validator
 from soar_sdk.abstract import SOARClient
 from soar_sdk.app import App
 from soar_sdk.asset import AssetField, BaseAsset, FieldCategory
@@ -525,6 +525,23 @@ class Asset(BaseAsset):
         default=False,
         category=FieldCategory.CONNECTIVITY,
     )
+
+    @field_validator("first_run_max_emails", "max_containers")
+    @classmethod
+    def validate_email_limit(cls, limit: int) -> int:
+        # A non-positive limit silently stops polling instead of failing.
+        if limit < 1:
+            raise ValueError("Maximum emails for polling must be a positive integer")
+        return limit
+
+    @field_validator("retry_count", "retry_wait_time")
+    @classmethod
+    def validate_retry_setting(cls, setting: int) -> int:
+        # Zero selects the default, but negative values leave no request
+        # attempt or make the retry sleep fail.
+        if setting < 0:
+            raise ValueError("Retry settings must be zero or a positive integer")
+        return setting
 
 
 app = App(
