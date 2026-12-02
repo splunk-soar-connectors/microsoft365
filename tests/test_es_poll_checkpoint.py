@@ -60,7 +60,13 @@ def runtime(monkeypatch, mocker):
         side_effect=lambda client, findings, *args: [[] for _ in findings],
     )
     context = SimpleNamespace(
-        asset=asset, sent=[], failed=None, rows={}, pages={}, mime="valid"
+        asset=asset,
+        sent=[],
+        creation_keys=[],
+        failed=None,
+        rows={},
+        pages={},
+        mime="valid",
     )
     for number in range(1, 7):
         identifier = f"mail-{number}"
@@ -76,6 +82,7 @@ def runtime(monkeypatch, mocker):
         payload = json.loads(request.content)
         identifier = re.search(r"mail-\d+$", payload["rule_title"]).group()
         context.sent.append(identifier)
+        context.creation_keys.append((identifier, payload["source_event_guid"]))
         if identifier == context.failed:
             return httpx2.Response(429)
         return httpx2.Response(201, json={"_time": "now", "finding_id": identifier})
@@ -83,6 +90,19 @@ def runtime(monkeypatch, mocker):
     mocker.patch.object(httpx2.Client, "send", autospec=True, side_effect=create)
     mock_mailbox(context, mocker)
     return context
+
+
+def test_same_message_reuses_es_guid_when_read_again(runtime):
+    state = runtime.asset.ingest_state
+    checkpoint = state.get_all()
+    assert module.on_es_poll(OnESPollParams(container_count=1))
+
+    # Simulate the original checkpoint being retained after an interrupted run.
+    state.put_all(checkpoint)
+    assert module.on_es_poll(OnESPollParams(container_count=1))
+
+    first, second = runtime.creation_keys
+    assert first == second
 
 
 @pytest.mark.parametrize("manner", ["oldest first", "latest first"])
@@ -125,6 +145,51 @@ def test_equal_timestamps_retain_previously_checkpointed_ids(runtime):
     context.sent.clear()
     assert module.on_es_poll(OnESPollParams())
     assert context.sent == []
+
+
+def test_upgrade_preserves_the_id_format_of_a_saved_checkpoint(runtime):
+    context = runtime
+    timestamp = context.rows["mail-1"]["receivedDateTime"]
+    context.asset.ingest_manner = "oldest first"
+    context.asset.ingest_state["es_last_time"] = timestamp
+    context.asset.ingest_state["es_boundary_ids"] = ["mail-1"]
+    helper = module.MsGraphHelper.return_value
+    request = helper.make_rest_call_helper.side_effect
+
+    def use_immutable_ids_only_when_requested(endpoint, **kwargs):
+        result = request(endpoint, **kwargs)
+        if (
+            kwargs.get("immutable_ids")
+            and isinstance(result, dict)
+            and "value" in result
+        ):
+            result["value"] = [
+                {**row, "id": f"immutable-{row['id']}"} for row in result["value"]
+            ]
+        return result
+
+    helper.make_rest_call_helper.side_effect = use_immutable_ids_only_when_requested
+    assert module.on_es_poll(OnESPollParams())
+    assert context.sent == ["mail-2", "mail-3", "mail-4", "mail-5", "mail-6"]
+    assert context.asset.ingest_state["es_graph_id_format"] == "rest"
+    assert not any(
+        call.kwargs.get("immutable_ids")
+        for call in helper.make_rest_call_helper.call_args_list
+    )
+
+
+def test_new_checkpoint_keeps_immutable_ids_across_runs(runtime):
+    context = runtime
+    helper = module.MsGraphHelper.return_value
+    assert module.on_es_poll(OnESPollParams())
+    assert context.asset.ingest_state["es_graph_id_format"] == "immutable"
+    assert all(
+        call.kwargs["immutable_ids"]
+        for call in helper.make_rest_call_helper.call_args_list
+    )
+    helper.make_rest_call_helper.reset_mock()
+    assert module.on_es_poll(OnESPollParams())
+    assert helper.make_rest_call_helper.call_args.kwargs["immutable_ids"]
 
 
 def make_asset():
@@ -229,10 +294,10 @@ def test_individual_message_failure_advances_persisted_checkpoint(
     if kind == "build":
         original = module._build_es_finding
 
-        def build(helper, asset, email_data):
+        def build(helper, asset, email_data, **kwargs):
             if email_data["id"] == bad_id:
                 raise ValueError(private_error)
-            return original(helper, asset, email_data)
+            return original(helper, asset, email_data, **kwargs)
 
         mocker.patch.object(module, "_build_es_finding", side_effect=build)
     else:

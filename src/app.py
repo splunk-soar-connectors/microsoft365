@@ -13,6 +13,7 @@
 
 import base64
 import hashlib
+import json
 import re
 import time
 from collections.abc import Generator, Iterator
@@ -1073,7 +1074,11 @@ def _get_original_email_id(inner_message: Message) -> str | None:
 
 
 def _download_jmr_original_email(
-    helper: MsGraphHelper, email_address: str, email_id: str | None
+    helper: MsGraphHelper,
+    email_address: str,
+    email_id: str | None,
+    *,
+    immutable_ids: bool = False,
 ) -> bytes | None:
     """Download the MIME source for a JMR wrapper's unique message attachment."""
     if not email_id:
@@ -1083,7 +1088,9 @@ def _download_jmr_original_email(
         f"/users/{email_address}/messages/{encode_path_segment(email_id)}"
     )
     try:
-        response = helper.make_rest_call_helper(f"{message_endpoint}/attachments")
+        response = helper.make_rest_call_helper(
+            f"{message_endpoint}/attachments", immutable_ids=immutable_ids
+        )
         message_attachments = [
             attachment
             for attachment in response.get("value", [])
@@ -1104,6 +1111,7 @@ def _download_jmr_original_email(
         raw_email = helper.make_rest_call_helper(
             f"{message_endpoint}/attachments/{encode_path_segment(attachment_id)}/$value",
             download=True,
+            immutable_ids=immutable_ids,
         )
     except Exception as exc:
         logger.warning(
@@ -1180,7 +1188,13 @@ def _is_embedded_email_attachment(filename: str | None) -> bool:
     return (filename or "").lower().endswith((".eml", ".msg"))
 
 
-def _build_es_finding(helper: MsGraphHelper, asset: Asset, email_data: dict) -> Finding:
+def _build_es_finding(
+    helper: MsGraphHelper,
+    asset: Asset,
+    email_data: dict,
+    *,
+    immutable_ids: bool = False,
+) -> Finding:
     """Prepare one email without committing its ingestion checkpoint."""
     email_id = email_data.get("id")
     email_address = asset.email_address
@@ -1194,6 +1208,7 @@ def _build_es_finding(helper: MsGraphHelper, asset: Asset, email_data: dict) -> 
         eml_content = helper.make_rest_call_helper(
             f"/users/{email_address}/messages/{encode_path_segment(email_id)}/$value",
             download=True,
+            immutable_ids=immutable_ids,
         )
         if eml_content:
             raw_eml = (
@@ -1233,7 +1248,7 @@ def _build_es_finding(helper: MsGraphHelper, asset: Asset, email_data: dict) -> 
                     asset, "unwrap_jmr_reported_message", False
                 ):
                     jmr_original = _download_jmr_original_email(
-                        helper, email_address, email_id
+                        helper, email_address, email_id, immutable_ids=immutable_ids
                     )
                     if jmr_original:
                         jmr_inner = _extract_jmr_inner_email(
@@ -1406,6 +1421,18 @@ def on_es_poll(
     skipped_key = "es_skipped_message_ids"
     skipped_ids = set(state.get(skipped_key, []))
     next_link = state.get(next_link_key)
+    id_format_key = "es_graph_id_format"
+    id_format = state.get(id_format_key)
+    if id_format is None:
+        # A saved checkpoint contains IDs in Graph's default format. Keep
+        # that format for this asset, including on its first upgraded run.
+        id_format = (
+            "rest"
+            if last_time or boundary_ids or pending_ids or skipped_ids or next_link
+            else "immutable"
+        )
+        state[id_format_key] = id_format
+    immutable_ids = id_format == "immutable"
     pagination_state = GraphPaginationState()
 
     while emails_processed < max_emails:
@@ -1419,6 +1446,7 @@ def on_es_poll(
                         helper.make_rest_call_helper(
                             f"/users/{email_address}/messages/{encode_path_segment(message_id)}",
                             params={"$select": select_fields},
+                            immutable_ids=immutable_ids,
                         )
                     )
                 except Exception as error:
@@ -1446,6 +1474,7 @@ def on_es_poll(
                 params=api_params if next_link is None else None,
                 nextLink=next_link,
                 pagination_state=pagination_state,
+                immutable_ids=immutable_ids,
             )
         emails = resp.get("value", [])
 
@@ -1470,7 +1499,9 @@ def on_es_poll(
             finding = None
             try:
                 if email_id not in skipped_ids:
-                    finding = _build_es_finding(helper, asset, email_data)
+                    finding = _build_es_finding(
+                        helper, asset, email_data, immutable_ids=immutable_ids
+                    )
             except Exception as error:
                 logger.warning(
                     "Skipping ES email %s at build: %s",
@@ -1507,6 +1538,10 @@ def on_es_poll(
                     state.pop(skipped_key, None)
 
             if finding is not None:
+                if email_id:
+                    finding.source_record_id = json.dumps(
+                        [email_address.lower(), email_id]
+                    )
                 yield finding
 
         next_link = resp.get("@odata.nextLink")
