@@ -351,7 +351,7 @@ To use this action:
 
 Query constraints imposed by the API: results cover the last **90 days**, a single query cannot span more than **10 days**, the end date cannot be in the future, and if no date range is provided the API returns the last **48 hours**. The action returns at most 1000 results by default (`range` `0-999`); use `range` to page further. The result message says when more results are available, and when an empty result came from the default 48-hour window. The `internet_message_id` filter matches the ID with or without angle brackets. All supplied filters (including `from_ip`) are applied server-side by Graph.
 
-The `status` parameter accepts one value from: `gettingStatus`, `pending`, `failed`, `delivered`, `expanded`, `quarantined`, `filteredAsSpam`, `unknownFutureValue` (case-insensitive). Any other value is rejected with a clear error listing the valid options.
+The `status` parameter accepts one value from: `gettingStatus`, `pending`, `failed`, `delivered`, `expanded`, `quarantined`, `filteredAsSpam`, `unknownFutureValue`, `recalled` (case-insensitive). Any other value is rejected with a clear error listing the valid options. The action sends the `Prefer: include-unknown-enum-members` header so Graph returns newer status values such as `recalled` instead of `unknownFutureValue`.
 
 The `sender address`, `recipient address` and `status` parameters accept a **single value**. Comma-separated lists, which the legacy office365 action accepted, are rejected with a clear error because the Graph message trace API does not support multi-value filters. Run the action once per value.
 
@@ -1382,7 +1382,7 @@ PARAMETER | REQUIRED | DESCRIPTION | TYPE | CONTAINS
 --------- | -------- | ----------- | ---- | --------
 **sender_address** | optional | The SMTP email address of the user the message was purportedly from | string | `email` |
 **recipient_address** | optional | The SMTP email address of the user that the message was addressed to | string | `email` |
-**status** | optional | Filter by the message delivery status. One of: gettingStatus, pending, failed, delivered, expanded, quarantined, filteredAsSpam, unknownFutureValue. | string | |
+**status** | optional | Filter by the message delivery status. One of: gettingStatus, pending, failed, delivered, expanded, quarantined, filteredAsSpam, unknownFutureValue, recalled. | string | |
 **message_trace_id** | optional | An identifier used to get the detailed message transfer trace information | string | `office 365 trace id` |
 **start_date** | optional | Start date of the date range (ISO 8601, e.g. 2026-01-20T00:00:00Z) | string | |
 **end_date** | optional | End date of the date range (ISO 8601, e.g. 2026-01-23T00:00:00Z) | string | |

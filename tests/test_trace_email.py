@@ -181,6 +181,10 @@ def test_build_filter_canonicalizes_status_casing():
     )
 
 
+def test_build_filter_accepts_recalled_status():
+    assert _build_filter(make_params(status="Recalled")) == "status eq 'recalled'"
+
+
 def test_build_filter_rejects_invalid_status():
     with pytest.raises(ActionFailure, match="Valid values are"):
         _build_filter(make_params(status="bogus"))
@@ -251,6 +255,16 @@ def test_trace_email_paginates_across_pages(mocker):
     # Every paginated call must pass a GraphPaginationState (the helper contract).
     for call in helper.make_rest_call_helper.call_args_list:
         assert isinstance(call.kwargs.get("pagination_state"), GraphPaginationState)
+
+
+def test_trace_email_requests_unknown_enum_members_on_every_page(mocker):
+    page1 = {"value": [{"id": "1"}], "@odata.nextLink": "NEXT"}
+    page2 = {"value": [{"id": "2"}]}
+    _, helper = run_action(mocker, make_params(), [page1, page2])
+    calls = helper.make_rest_call_helper.call_args_list
+    assert len(calls) == 2
+    for call in calls:
+        assert call.kwargs["headers"] == {"Prefer": "include-unknown-enum-members"}
 
 
 def test_trace_email_rejects_invalid_from_ip(mocker):

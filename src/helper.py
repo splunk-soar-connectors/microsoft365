@@ -359,6 +359,7 @@ class MsGraphHelper:
         pagination_state: GraphPaginationState | None = None,
         download=False,
         beta=False,
+        headers: dict | None = None,
     ):
         if pagination_state is not None:
             nextLink = pagination_state.record_page(nextLink)
@@ -371,16 +372,19 @@ class MsGraphHelper:
             api_version = "beta" if beta else "v1.0"
             url = f"{MSGRAPH_API_URL}/{api_version}{endpoint}"
 
+        def call():
+            kwargs = {"method": method, "params": params, "data": data}
+            if headers:
+                # Copy per call: _make_rest_call adds auth headers to the dict it receives.
+                kwargs["headers"] = dict(headers)
+            return self._make_rest_call(url, **kwargs, download=download)
+
         try:
-            return self._make_rest_call(
-                url, method=method, params=params, data=data, download=download
-            )
+            return call()
         except GraphTokenRejected:
             logger.info("Graph rejected the access token; renewing once")
             self.get_token(force=True)
-            return self._make_rest_call(
-                url, method=method, params=params, data=data, download=download
-            )
+            return call()
 
     def upload_attachment_chunk(
         self, upload_url: str, content: bytes, content_range: str

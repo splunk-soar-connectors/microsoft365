@@ -35,7 +35,8 @@ class TraceEmailParams(Params):
     status: str = Param(
         description=(
             "Filter by the message delivery status. One of: gettingStatus, pending, "
-            "failed, delivered, expanded, quarantined, filteredAsSpam, unknownFutureValue."
+            "failed, delivered, expanded, quarantined, filteredAsSpam, unknownFutureValue, "
+            "recalled."
         ),
         required=False,
         default="",
@@ -154,8 +155,12 @@ _STATUS_CANONICAL = {
     "quarantined": "quarantined",
     "filteredasspam": "filteredAsSpam",
     "unknownfuturevalue": "unknownFutureValue",
+    "recalled": "recalled",
 }
 _VALID_STATUS_DISPLAY = ", ".join(_STATUS_CANONICAL.values())
+
+# Graph returns evolvable enum values such as "recalled" only when opted in.
+_PREFER_UNKNOWN_ENUMS = {"Prefer": "include-unknown-enum-members"}
 
 
 def _single_value(raw_value: str, label: str) -> str:
@@ -282,6 +287,7 @@ def trace_email(
             params=api_params,
             nextLink=next_link,
             pagination_state=pagination_state,
+            headers=_PREFER_UNKNOWN_ENUMS,
         )
         results.extend(resp.get("value", []))
 
