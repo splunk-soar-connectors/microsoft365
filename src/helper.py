@@ -360,6 +360,7 @@ class MsGraphHelper:
         download=False,
         beta=False,
         immutable_ids=False,
+        headers: dict | None = None,
     ):
         if pagination_state is not None:
             nextLink = pagination_state.record_page(nextLink)
@@ -372,10 +373,14 @@ class MsGraphHelper:
             api_version = "beta" if beta else "v1.0"
             url = f"{MSGRAPH_API_URL}/{api_version}{endpoint}"
 
-        options = (
-            {"headers": {"Prefer": 'IdType="ImmutableId"'}} if immutable_ids else {}
-        )
-        try:
+        def call():
+            # Fresh dict per call: _make_rest_call adds auth headers to the dict it receives.
+            request_headers = dict(headers or {})
+            if immutable_ids:
+                # Multiple Prefer values are comma-separated in one header.
+                prefer = [request_headers.get("Prefer"), 'IdType="ImmutableId"']
+                request_headers["Prefer"] = ", ".join(p for p in prefer if p)
+            options = {"headers": request_headers} if request_headers else {}
             return self._make_rest_call(
                 url,
                 method=method,
@@ -384,17 +389,13 @@ class MsGraphHelper:
                 download=download,
                 **options,
             )
+
+        try:
+            return call()
         except GraphTokenRejected:
             logger.info("Graph rejected the access token; renewing once")
             self.get_token(force=True)
-            return self._make_rest_call(
-                url,
-                method=method,
-                params=params,
-                data=data,
-                download=download,
-                **options,
-            )
+            return call()
 
     def upload_attachment_chunk(
         self, upload_url: str, content: bytes, content_range: str

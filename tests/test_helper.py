@@ -302,3 +302,38 @@ def test_get_folder_id_encodes_parent_folder_id_in_child_lookup(mocker):
     assert second_call_endpoint == (
         "/users/user@example.com/mailFolders/parent%2Fid%2B%3D/childFolders"
     )
+
+
+def test_make_rest_call_helper_sends_no_headers_by_default(mocker):
+    helper = _helper(mocker)
+    helper.make_rest_call_helper("/me")
+    assert "headers" not in helper._make_rest_call.call_args.kwargs
+
+
+def test_make_rest_call_helper_sends_immutable_id_preference(mocker):
+    helper = _helper(mocker)
+    helper.make_rest_call_helper("/me", immutable_ids=True)
+    assert helper._make_rest_call.call_args.kwargs["headers"] == {
+        "Prefer": 'IdType="ImmutableId"'
+    }
+
+
+def test_make_rest_call_helper_sends_caller_headers(mocker):
+    helper = _helper(mocker)
+    headers = {"Prefer": "include-unknown-enum-members"}
+    helper.make_rest_call_helper("/me", headers=headers)
+    assert helper._make_rest_call.call_args.kwargs["headers"] == headers
+    # The caller's dict is copied, not modified.
+    assert headers == {"Prefer": "include-unknown-enum-members"}
+
+
+def test_make_rest_call_helper_combines_prefer_values(mocker):
+    helper = _helper(mocker)
+    helper.make_rest_call_helper(
+        "/me",
+        immutable_ids=True,
+        headers={"Prefer": "include-unknown-enum-members"},
+    )
+    assert helper._make_rest_call.call_args.kwargs["headers"] == {
+        "Prefer": 'include-unknown-enum-members, IdType="ImmutableId"'
+    }
