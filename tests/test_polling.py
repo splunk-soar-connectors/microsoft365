@@ -526,7 +526,7 @@ def test_on_es_poll_uses_jmr_original_email_when_enabled(mocker):
     assert download_call.args[0].endswith(
         "/messages/one/attachments/attachment-one/$value"
     )
-    assert download_call.kwargs == {"download": True}
+    assert download_call.kwargs == {"download": True, "immutable_ids": True}
     generic_extract.assert_not_called()
 
 

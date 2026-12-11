@@ -359,6 +359,7 @@ class MsGraphHelper:
         pagination_state: GraphPaginationState | None = None,
         download=False,
         beta=False,
+        immutable_ids=False,
         headers: dict | None = None,
     ):
         if pagination_state is not None:
@@ -373,11 +374,21 @@ class MsGraphHelper:
             url = f"{MSGRAPH_API_URL}/{api_version}{endpoint}"
 
         def call():
-            kwargs = {"method": method, "params": params, "data": data}
-            if headers:
-                # Copy per call: _make_rest_call adds auth headers to the dict it receives.
-                kwargs["headers"] = dict(headers)
-            return self._make_rest_call(url, **kwargs, download=download)
+            # Fresh dict per call: _make_rest_call adds auth headers to the dict it receives.
+            request_headers = dict(headers or {})
+            if immutable_ids:
+                # Multiple Prefer values are comma-separated in one header.
+                prefer = [request_headers.get("Prefer"), 'IdType="ImmutableId"']
+                request_headers["Prefer"] = ", ".join(p for p in prefer if p)
+            options = {"headers": request_headers} if request_headers else {}
+            return self._make_rest_call(
+                url,
+                method=method,
+                params=params,
+                data=data,
+                download=download,
+                **options,
+            )
 
         try:
             return call()
