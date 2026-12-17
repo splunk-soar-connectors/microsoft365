@@ -2,9 +2,11 @@
 
 import base64
 import importlib
+from email.message import EmailMessage
 from types import SimpleNamespace
 from unittest.mock import Mock
 
+import pytest
 from soar_sdk.models.container import Container
 
 
@@ -391,6 +393,191 @@ def test_on_poll_extract_domains_includes_mailto_and_schemeless_links(mocker):
         if getattr(item, "name", None) == "Domain Artifact"
     }
     assert domains == {"evil-domain.com", "bare-domain.com"}
+
+
+_COFENSE_REPORT_BODY = (
+    "-----BEGIN REPORTER AGENT-----\n"
+    "Reporter agent: Cofense Reporter Service|4.3|Outlook\n"
+    "-----END REPORTER AGENT-----"
+)
+
+
+def _report_message(body=_COFENSE_REPORT_BODY):
+    report = EmailMessage()
+    report["From"] = "reporter@example.com"
+    report["To"] = "abuse@example.com"
+    report["Subject"] = "Report wrapper"
+    report.set_content(body)
+    return report
+
+
+def _attach_file(message, content, filename):
+    message.add_attachment(
+        content, maintype="application", subtype="octet-stream", filename=filename
+    )
+
+
+def _es_poll_one(mocker, raw_message):
+    helper = Mock()
+    helper.make_rest_call_helper.side_effect = [
+        {"value": [_email("one", "2026-07-16T01:00:00Z", has_attachments=True)]},
+        raw_message,
+    ]
+    mocker.patch.object(app_module, "MsGraphHelper", return_value=helper)
+    [finding] = app_module.on_es_poll.__wrapped__(Mock(), Mock(), _asset())
+    return finding
+
+
+@pytest.mark.parametrize(
+    ("report_body", "include_original", "promote_original"),
+    [
+        pytest.param(_COFENSE_REPORT_BODY, True, True, id="cofense-original"),
+        pytest.param(_COFENSE_REPORT_BODY, False, False, id="cofense-fallback"),
+        pytest.param(
+            "This forwarded message mentions Cofense Reporter Service.",
+            True,
+            False,
+            id="ordinary-message",
+        ),
+    ],
+)
+def test_on_es_poll_selects_cofense_original_for_preview(
+    mocker, report_body, include_original, promote_original
+):
+    original = (
+        b"From: original@example.com\r\n"
+        b"Subject: Original message\r\n"
+        b"Content-Type: text/plain; charset=windows-1252\r\n"
+        b"Content-Transfer-Encoding: 8bit\r\n"
+        b"\r\nOriginal body with a smart quote: \x92\r\n"
+    )
+    report = _report_message(report_body)
+    _attach_file(
+        report, b"Content-Type: text/plain\r\n\r\nNo message headers", "mislabeled.eml"
+    )
+    _attach_file(report, b"Not a valid message", "invalid.EML")
+    if include_original:
+        _attach_file(
+            report,
+            b"From: another@example.com\r\nSubject: Outlook attachment\r\n\r\nOutlook body",
+            "earlier.msg",
+        )
+        _attach_file(report, original, "original.EML")
+        _attach_file(
+            report,
+            b"From: another@example.com\r\nSubject: Later attachment\r\n\r\nLater body",
+            "later.eml",
+        )
+    raw_report = report.as_bytes()
+
+    finding = _es_poll_one(mocker, raw_report)
+    raw_attachments = [att.data for att in finding.attachments if att.is_raw_email]
+
+    if promote_original:
+        assert finding.email.headers["subject"] == "Original message"
+        assert finding.email.body.startswith("Original body")
+        assert finding.email.reporter.from_ == "reporter@example.com"
+        assert finding.email.reporter.subject == "Report wrapper"
+        assert raw_attachments == [raw_report, original]
+    else:
+        assert raw_attachments[-1] == raw_report
+        if not include_original:
+            assert raw_attachments == [raw_report]
+            assert finding.email.headers["subject"] == "Report wrapper"
+
+
+@pytest.mark.parametrize(
+    "include_unusable_eml", [False, True], ids=["msg-only", "invalid-eml-and-msg"]
+)
+def test_on_es_poll_keeps_cofense_msg_body_and_wrapper_preview(
+    mocker, include_unusable_eml
+):
+    original_msg = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1Outlook MSG test payload"
+    original_body = "Original Outlook body"
+    report = _report_message()
+    if include_unusable_eml:
+        _attach_file(
+            report, b"Content-Type: text/plain\r\n\r\nNo message headers", "invalid.eml"
+        )
+    _attach_file(report, original_msg, "original.msg")
+    raw_report = report.as_bytes()
+
+    extract_email_data = app_module.extract_email_data
+
+    def parse_email(content, email_id, *, include_attachment_content):
+        if content == original_msg:
+            decoded = extract_email_data(
+                f"From: original@example.com\r\nSubject: Original Outlook message\r\n\r\n{original_body}",
+                email_id,
+            )
+            decoded.raw_email = original_msg.decode("utf-8", errors="replace")
+            return decoded
+        return extract_email_data(
+            content, email_id, include_attachment_content=include_attachment_content
+        )
+
+    mocker.patch.object(app_module, "extract_email_data", side_effect=parse_email)
+    finding = _es_poll_one(mocker, raw_report)
+
+    assert finding.email.headers["subject"] == "Original Outlook message"
+    assert finding.email.body == original_body
+    assert finding.email.reporter.from_ == "reporter@example.com"
+    assert finding.email.reporter.subject == "Report wrapper"
+    assert [att.data for att in finding.attachments if att.is_raw_email] == [raw_report]
+    [outlook_attachment] = [
+        att for att in finding.attachments if att.file_name == "original.msg"
+    ]
+    assert not outlook_attachment.is_raw_email
+    assert outlook_attachment.data == original_msg
+
+
+def test_on_es_poll_does_not_apply_cofense_handling_to_an_attached_report(mocker):
+    reported_email = (
+        b"From: original@example.com\r\nSubject: Reported email\r\n\r\nOriginal body"
+    )
+    report = _report_message()
+    _attach_file(report, reported_email, "reported.eml")
+    forward = EmailMessage()
+    forward["From"] = "forwarder@example.com"
+    forward["Subject"] = "Ordinary forward"
+    forward.set_content("<p>Attached for discussion.</p>", subtype="html")
+    forward.add_attachment(report, filename="report.eml")
+    raw_forward = forward.as_bytes()
+
+    finding = _es_poll_one(mocker, raw_forward)
+
+    raw_attachments = [att.data for att in finding.attachments if att.is_raw_email]
+    assert raw_attachments == [reported_email, raw_forward]
+
+
+def test_on_es_poll_selects_direct_rfc822_attachment_before_nested_email(mocker):
+    original = EmailMessage()
+    original["From"] = "original@example.com"
+    original["Subject"] = "Direct original"
+    original.set_content("Direct original body")
+    _attach_file(
+        original,
+        b"From: nested@example.com\r\nSubject: Nested message\r\n\r\nNested body",
+        "nested.eml",
+    )
+    _attach_file(original, b"Original evidence", "evidence.bin")
+    report = _report_message()
+    report.add_attachment(original, filename="original.eml")
+    _attach_file(
+        report,
+        b"From: another@example.com\r\nSubject: Later attachment\r\n\r\nLater body",
+        "later.eml",
+    )
+
+    raw_report = report.as_bytes()
+    finding = _es_poll_one(mocker, raw_report)
+
+    assert finding.email.headers["subject"] == "Direct original"
+    assert finding.email.body.strip() == "Direct original body"
+    wrapper, selected = [att for att in finding.attachments if att.is_raw_email]
+    assert wrapper.data == raw_report
+    assert b"Subject: Direct original" in selected.data
+    assert [att.file_name for att in finding.attachments].count("evidence.bin") == 1
 
 
 def test_on_es_poll_does_not_unwrap_jmr_messages_unless_enabled(mocker):

@@ -19,10 +19,11 @@ import time
 from collections.abc import Generator, Iterator
 from datetime import UTC, datetime
 from email import policy
-from email.message import Message
+from email.message import EmailMessage, Message
 from email.parser import BytesParser
 from email.utils import parseaddr, parsedate_to_datetime
 from html import unescape
+from itertools import chain
 from logging import DEBUG, Filter, LogRecord, getLogger as get_standard_logger
 
 from bs4 import BeautifulSoup
@@ -1013,25 +1014,88 @@ def _extract_address(header_value: str | None) -> str | None:
     return addr or None
 
 
-def _extract_inner_email(
-    outer_parsed: EmailData, email_id: str | None
-) -> tuple[EmailData, FindingEmailReporter] | None:
-    """If the email has an .eml/.msg attachment, extract it and build reporter info."""
-    for att in outer_parsed.attachments:
-        if not att.content:
-            continue
-        lower_name = (att.filename or "").lower()
-        if not (lower_name.endswith(".eml") or lower_name.endswith(".msg")):
-            continue
+def _is_cofense_report(message: EmailMessage) -> bool:
+    """Look for the Reporter Agent block in the wrapper's own plain-text body."""
+    body_part = message.get_body(preferencelist=("plain",))
+    body = body_part.get_payload(decode=True) if body_part is not None else None
+    return (
+        isinstance(body, bytes)
+        and re.match(
+            rb"\s*-----BEGIN REPORTER AGENT-----[ \t]*\r?\n"
+            rb"[ \t]*Reporter agent:[ \t]*Cofense Reporter(?: Service)?"
+            rb"(?=[ \t]*(?:\||\r?\n|$))",
+            body,
+            flags=re.IGNORECASE,
+        )
+        is not None
+    )
 
+
+def _cofense_eml_attachments(message: EmailMessage) -> Iterator[bytes]:
+    """Yield direct attached emails in wire order, preserving .eml file bytes."""
+    for part in message.iter_attachments():
+        filename = (part.get_filename() or "").lower()
+        if filename and not filename.endswith(".eml"):
+            continue
+        if part.get_content_type() == "message/rfc822":
+            messages = part.get_payload()
+            if (
+                isinstance(messages, list)
+                and len(messages) == 1
+                and isinstance(messages[0], Message)
+            ):
+                yield messages[0].as_bytes(policy=policy.SMTP)
+        elif filename:
+            content = part.get_payload(decode=True)
+            if isinstance(content, bytes) and content:
+                yield content
+
+
+def _extract_inner_email(
+    outer_parsed: EmailData,
+    email_id: str | None,
+    *,
+    cofense_message: EmailMessage | None = None,
+) -> tuple[EmailData, FindingEmailReporter, bytes, str | None] | None:
+    """Extract the reported message and preserve the reporting email's metadata."""
+    candidates: Iterator[tuple[bytes, str | None]]
+    if cofense_message is not None:
+        candidates = chain(
+            ((content, None) for content in _cofense_eml_attachments(cofense_message)),
+            (
+                (att.content, att.filename)
+                for att in outer_parsed.attachments
+                if att.content and (att.filename or "").lower().endswith(".msg")
+            ),
+        )
+    else:
+        candidates = (
+            (att.content, None)
+            for att in outer_parsed.attachments
+            if att.content and _is_embedded_email_attachment(att.filename)
+        )
+    for content, outlook_filename in candidates:
         try:
             inner_parsed = extract_email_data(
-                att.content, email_id, include_attachment_content=True
+                content, email_id, include_attachment_content=True
             )
         except Exception as exc:
             logger.warning(
                 "Attached email could not be parsed: %s", _email_failure_reason(exc)
             )
+            continue
+
+        # The MIME parser also accepts files with only generic MIME headers.
+        headers = inner_parsed.headers
+        if cofense_message is not None and not any(
+            (
+                headers.from_address,
+                headers.to,
+                headers.subject,
+                headers.message_id,
+                headers.date,
+            )
+        ):
             continue
 
         outer_headers = outer_parsed.headers
@@ -1047,7 +1111,10 @@ def _extract_inner_email(
             body=body_text,
             date=outer_headers.date,
         )
-        return inner_parsed, reporter
+        raw_email = content if cofense_message is not None else inner_parsed.raw_email
+        if isinstance(raw_email, str):
+            raw_email = raw_email.encode("utf-8")
+        return inner_parsed, reporter, raw_email, outlook_filename
 
     return None
 
@@ -1221,13 +1288,12 @@ def _build_es_finding(
                 if isinstance(eml_content, str)
                 else eml_content.decode("utf-8", errors="replace")
             )
-            attachments.append(
-                FindingAttachment(
-                    file_name=f"{subject[:50]}.eml",
-                    data=raw_eml,
-                    is_raw_email=True,
-                )
+            outer_email_attachment = FindingAttachment(
+                file_name=f"{subject[:50]}.eml",
+                data=raw_eml,
+                is_raw_email=True,
             )
+            attachments.append(outer_email_attachment)
 
             try:
                 parsed = extract_email_data(
@@ -1243,7 +1309,13 @@ def _build_es_finding(
                 reporter = None
                 outer_parsed = parsed
                 jmr_inner = None
-                is_jmr_wrapper = _is_jmr_wrapper(raw_eml)
+                outer_message = BytesParser(policy=policy.default).parsebytes(raw_eml)
+                is_jmr_wrapper = _is_jmr_wrapper(outer_message)
+                cofense_message = (
+                    outer_message
+                    if not is_jmr_wrapper and _is_cofense_report(outer_message)
+                    else None
+                )
                 if is_jmr_wrapper and getattr(
                     asset, "unwrap_jmr_reported_message", False
                 ):
@@ -1257,36 +1329,27 @@ def _build_es_finding(
                             outer_parsed,
                             email_id,
                         )
-                inner = (
-                    jmr_inner[:2]
-                    if jmr_inner is not None
-                    else (
-                        None
-                        if is_jmr_wrapper
-                        else _extract_inner_email(outer_parsed, email_id)
+                if is_jmr_wrapper:
+                    inner = (*jmr_inner, None) if jmr_inner is not None else None
+                else:
+                    inner = _extract_inner_email(
+                        outer_parsed, email_id, cofense_message=cofense_message
                     )
-                )
                 if inner is not None:
-                    parsed, reporter = inner
-                    outer_attachments = attachments
-                    inner_raw = (
-                        jmr_inner[2]
-                        if jmr_inner is not None
-                        else (
-                            parsed.raw_email.encode("utf-8")
-                            if isinstance(parsed.raw_email, str)
-                            else parsed.raw_email
-                        )
+                    parsed, reporter, inner_raw, outlook_filename = inner
+                    inner_attachment = FindingAttachment(
+                        file_name=outlook_filename
+                        or f"{parsed.headers.subject or subject[:50]}.eml",
+                        data=inner_raw,
+                        is_raw_email=outlook_filename is None,
                     )
-                    attachments = [
-                        FindingAttachment(
-                            file_name=f"{parsed.headers.subject or subject[:50]}.eml",
-                            data=inner_raw,
-                            is_raw_email=True,
-                        )
-                    ]
-                    if jmr_inner is None:
-                        attachments.extend(outer_attachments)
+                    if cofense_message is not None:
+                        # A usable .eml wins the preview. An Outlook file is evidence only.
+                        attachments.append(inner_attachment)
+                    elif jmr_inner is not None:
+                        attachments = [inner_attachment]
+                    else:
+                        attachments.insert(0, inner_attachment)
 
                     original_sender = (
                         _extract_address(parsed.headers.from_address) or ""
@@ -1330,11 +1393,19 @@ def _build_es_finding(
                             )
                         )
                 if reporter and jmr_inner is None:
+                    # The SDK also lists files inside an attached message/rfc822
+                    # as wrapper attachments. Keep the original's copy only.
+                    original_files = (
+                        {(att.filename, att.content) for att in parsed.attachments}
+                        if cofense_message is not None
+                        else set()
+                    )
                     for att in outer_parsed.attachments:
                         if (
                             att.content
                             and not _is_embedded_email_attachment(att.filename)
                             and att.content != inner_raw
+                            and (att.filename, att.content) not in original_files
                         ):
                             attachments.append(
                                 FindingAttachment(

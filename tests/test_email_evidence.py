@@ -1,10 +1,89 @@
 # Copyright (c) 2017-2026 Splunk Inc.
 
+from email.message import EmailMessage
 from types import SimpleNamespace
+from uuid import UUID
 
+import httpx2
 import pytest
+from soar_sdk.decorators import _es_poll_attachments
+from soar_sdk.models.attachment_upload import AttachmentUploadOutcome
 
 from src import app as app_module
+
+
+@pytest.mark.parametrize(
+    "original_uploaded", [True, False], ids=["both-uploaded", "original-failed"]
+)
+def test_cofense_preview_uses_last_successfully_uploaded_email(
+    mocker, original_uploaded
+):
+    original = b"From: sender@example.com\r\nSubject: Original message\r\n\r\nOriginal body\r\n"
+    report = EmailMessage()
+    report["From"] = "reporter@example.com"
+    report["Subject"] = "Report wrapper"
+    report.set_content(
+        "-----BEGIN REPORTER AGENT-----\n"
+        "Reporter agent: Cofense Reporter Service|4.3|Outlook\n"
+        "-----END REPORTER AGENT-----"
+    )
+    report.add_attachment(
+        original,
+        maintype="application",
+        subtype="octet-stream",
+        filename="original.eml",
+    )
+
+    graph = mocker.Mock()
+    graph.make_rest_call_helper.return_value = report.as_bytes()
+    finding = app_module._build_es_finding(
+        graph,
+        app_module.Asset(
+            tenant="tenant", client_id="client", email_address="abuse@example.com"
+        ),
+        {"id": "report", "subject": "Report wrapper"},
+    )
+    payload = finding.to_dict()
+
+    base_url = httpx2.URL("https://es.example/attachments")
+    mocker.patch.object(
+        _es_poll_attachments, "_reference_base_url", return_value=base_url
+    )
+    attachment_ids = {
+        "Report wrapper.eml": str(UUID(int=1)),
+        "Original message.eml": str(UUID(int=2)),
+    }
+    soar = mocker.Mock()
+    soar.attachments.get_upload_targets.side_effect = lambda filenames, _: [
+        SimpleNamespace(attachment_id=attachment_ids[name], file_name=name)
+        for name in filenames
+    ]
+    soar.attachments.upload_files.side_effect = lambda uploads: [
+        AttachmentUploadOutcome(
+            attachment_id=target.attachment_id,
+            file_name=target.file_name,
+            success=original_uploaded or target.file_name == "Report wrapper.eml",
+            size_bytes=path.stat().st_size,
+        )
+        for path, target in uploads
+    ]
+
+    _es_poll_attachments._upload_poll_attachments(
+        soar, [finding], [payload], "https://es.example", set()
+    )
+
+    expected_primary = (
+        "Original message.eml" if original_uploaded else "Report wrapper.eml"
+    )
+    assert payload["email"]["raw_email_link"] == str(
+        base_url.copy_add_param("attachment_id", attachment_ids[expected_primary])
+    )
+    expected_attachments = (
+        set(attachment_ids) if original_uploaded else {"Report wrapper.eml"}
+    )
+    assert {
+        item["filename"] for item in payload["email"]["attachments"]
+    } == expected_attachments
 
 
 def test_extract_inner_email_falls_back_after_parse_failure(mocker):
