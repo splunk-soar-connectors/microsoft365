@@ -45,6 +45,15 @@ MSGOFFICE365_WELL_KNOWN_FOLDERS_FILTER = [
     "serverfailures",
     "syncissues",
 ]
+# Accepted by Graph; recoverableitemsaudits and recoverableitemscalendarlogging return 400.
+MSGOFFICE365_RECOVERABLE_ITEMS_FOLDERS_FILTER = [
+    "recoverableitemsdeletions",
+    "recoverableitemspurges",
+    "recoverableitemsversions",
+    "recoverableitemsdiscoveryholds",
+    "recoverableitemssubstrateholds",
+    "recoverableitemsroot",
+]
 MSGOFFICE365_STATE_FILE_CORRUPT_ERROR = "Error occurred while loading the state file. Resetting the state file with the default format."
 MSGOFFICE365_INVALID_PERMISSION_ERROR = (
     "Error occurred while saving the newly generated access token in the state file."
