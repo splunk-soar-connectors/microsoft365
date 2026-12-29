@@ -11,33 +11,31 @@
 # either express or implied. See the License for the specific language governing permissions
 # and limitations under the License.
 
-from . import (
-    block_sender,
-    copy_email,
-    create_folder,
-    delete_email,
-    delete_event,
-    delete_rule,
-    disable_rule,
-    generate_token,
-    get_email,
-    get_email_properties,
-    get_folder_id,
-    get_mailbox_messages,
-    get_rule,
-    list_events,
-    list_folders,
-    list_group_members,
-    list_groups,
-    list_rules,
-    list_users,
-    make_request,
-    move_email,
-    oof_check,
-    report_message,
-    resolve_name,
-    run_query,
-    send_email,
-    unblock_sender,
-    update_email,
-)
+from . import block_sender as block_sender
+from . import copy_email as copy_email
+from . import create_folder as create_folder
+from . import delete_email as delete_email
+from . import delete_event as delete_event
+from . import delete_rule as delete_rule
+from . import disable_rule as disable_rule
+from . import generate_token as generate_token
+from . import get_email as get_email
+from . import get_email_properties as get_email_properties
+from . import get_folder_id as get_folder_id
+from . import get_mailbox_messages as get_mailbox_messages
+from . import get_rule as get_rule
+from . import list_events as list_events
+from . import list_folders as list_folders
+from . import list_group_members as list_group_members
+from . import list_groups as list_groups
+from . import list_rules as list_rules
+from . import list_users as list_users
+from . import make_request as make_request
+from . import move_email as move_email
+from . import oof_check as oof_check
+from . import report_message as report_message
+from . import resolve_name as resolve_name
+from . import run_query as run_query
+from . import send_email as send_email
+from . import unblock_sender as unblock_sender
+from . import update_email as update_email
