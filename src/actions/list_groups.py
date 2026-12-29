@@ -8,12 +8,8 @@ from ..helper import GraphPaginationState, MsGraphHelper
 
 
 class ListGroupsParams(Params):
-    filter: str = Param(
-        description="Search for specific results", required=False, default=""
-    )
-    limit: int = Param(
-        description="Maximum number of groups to return", required=False, default=0
-    )
+    filter: str = Param(description="Search for specific results", required=False, default="")
+    limit: int = Param(description="Maximum number of groups to return", required=False, default=0)
 
 
 class GroupOutput(ActionOutput):
@@ -32,9 +28,7 @@ class GroupOutput(ActionOutput):
     action_type="investigate",
     read_only=True,
 )
-def list_groups(
-    params: ListGroupsParams, soar: SOARClient, asset: Asset
-) -> list[GroupOutput]:
+def list_groups(params: ListGroupsParams, soar: SOARClient, asset: Asset) -> list[GroupOutput]:
     if params.limit is not None and params.limit < 0:
         raise ValueError("'limit' action parameter must be a non-negative integer")
 

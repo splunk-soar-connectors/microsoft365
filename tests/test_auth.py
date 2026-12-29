@@ -78,9 +78,7 @@ def connectivity(mocker, asset):
         return_value={"directory": "microsoft365"},
     )
     responses = {
-        "rest/system_info": httpx2.Response(
-            200, json={"base_url": "https://soar.example.com"}
-        ),
+        "rest/system_info": httpx2.Response(200, json={"base_url": "https://soar.example.com"}),
         "rest/feature_flag/webhooks": httpx2.Response(
             200, json={"config": {"webhooks_port": 3500}}
         ),
@@ -94,9 +92,7 @@ def connectivity(mocker, asset):
     webhook_url = mocker.spy(app_module.app, "get_webhook_url")
     authorization_url = mocker.spy(AuthorizationCodeFlow, "get_authorization_url")
     wait = mocker.spy(AuthorizationCodeFlow, "wait_for_authorization")
-    mocker.patch(
-        "httpx2.Client.request", side_effect=AssertionError("Unexpected HTTP call")
-    )
+    mocker.patch("httpx2.Client.request", side_effect=AssertionError("Unexpected HTTP call"))
     mocker.patch(
         "requests.sessions.Session.request",
         side_effect=AssertionError("Unexpected HTTP call"),
@@ -230,9 +226,7 @@ def test_delegated_connectivity_reuses_and_refreshes_authorized_token(
     assert asset.auth_state["unrelated"] == "preserved"
     connectivity.helper_token_request.assert_not_called()
     connectivity.graph_request.assert_called_once()
-    assert connectivity.graph_request.call_args.args[0] == (
-        "https://graph.microsoft.com/v1.0/me"
-    )
+    assert connectivity.graph_request.call_args.args[0] == ("https://graph.microsoft.com/v1.0/me")
     assert connectivity.graph_request.call_args.kwargs["headers"]["Authorization"] == (
         "Bearer delegated-token"
     )
@@ -240,9 +234,7 @@ def test_delegated_connectivity_reuses_and_refreshes_authorized_token(
     connectivity.soar.set_message.assert_called_once_with("Test Connectivity Passed")
 
     reloaded_asset = app_module.Asset(**asset.model_dump(exclude_none=True))
-    reloaded_asset._auth_state = AssetState(
-        asset.auth_state.backend, "auth", "42", encrypted=False
-    )
+    reloaded_asset._auth_state = AssetState(asset.auth_state.backend, "auth", "42", encrypted=False)
     assert reloaded_asset.auth_state["non_admin_auth"] == saved
     helper = MsGraphHelper(connectivity.soar, reloaded_asset)
     helper.get_token()
@@ -271,17 +263,11 @@ def test_delegated_connectivity_reuses_and_refreshes_authorized_token(
     assert renewal_data["client_secret"] == asset.client_secret
     assert "code" not in renewal_data
     assert helper._access_token == "renewed-token"
-    assert (
-        reloaded_asset.auth_state["non_admin_auth"]["refresh_token"] == "refresh-token"
-    )
-    assert (
-        reloaded_asset.auth_state["non_admin_auth"]["expires_at"] > saved["expires_at"]
-    )
+    assert reloaded_asset.auth_state["non_admin_auth"]["refresh_token"] == "refresh-token"
+    assert reloaded_asset.auth_state["non_admin_auth"]["expires_at"] > saved["expires_at"]
 
 
-def test_invalid_client_secret_stops_before_helper_token_or_graph_request(
-    asset, connectivity
-):
+def test_invalid_client_secret_stops_before_helper_token_or_graph_request(asset, connectivity):
     connectivity.exchange.return_value = httpx2.Response(
         400,
         json={
@@ -295,12 +281,8 @@ def test_invalid_client_secret_stops_before_helper_token_or_graph_request(
         app_module.test_connectivity.__wrapped__(connectivity.soar, asset)
 
     connectivity.exchange.assert_called_once()
-    assert (
-        connectivity.exchange.call_args.kwargs["data"]["client_id"] == asset.client_id
-    )
-    assert connectivity.exchange.call_args.kwargs["data"]["client_secret"] == (
-        asset.client_secret
-    )
+    assert connectivity.exchange.call_args.kwargs["data"]["client_id"] == asset.client_id
+    assert connectivity.exchange.call_args.kwargs["data"]["client_secret"] == (asset.client_secret)
     connectivity.helper_token_request.assert_not_called()
     connectivity.graph_request.assert_not_called()
     connectivity.soar.set_message.assert_not_called()

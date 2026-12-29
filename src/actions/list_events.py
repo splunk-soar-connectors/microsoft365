@@ -33,9 +33,7 @@ class ListEventsParams(Params):
         required=False,
         default="",
     )
-    limit: int = Param(
-        description="Maximum number of events to return", required=False, default=0
-    )
+    limit: int = Param(description="Maximum number of events to return", required=False, default=0)
 
 
 class EventOutput(ActionOutput):
@@ -76,12 +74,8 @@ def render_list_events(output: list[EventOutput]) -> dict:
             {
                 "id": item.id,
                 "subject": item.subject,
-                "start_time": start_data.get("dateTime")
-                if isinstance(start_data, dict)
-                else None,
-                "end_time": end_data.get("dateTime")
-                if isinstance(end_data, dict)
-                else None,
+                "start_time": start_data.get("dateTime") if isinstance(start_data, dict) else None,
+                "end_time": end_data.get("dateTime") if isinstance(end_data, dict) else None,
                 "attendee_list": item.attendee_list,
             }
         )
@@ -99,9 +93,7 @@ def render_list_events(output: list[EventOutput]) -> dict:
     return {"results": results}
 
 
-def list_events(
-    params: ListEventsParams, soar: SOARClient, asset: "Asset"
-) -> list[EventOutput]:
+def list_events(params: ListEventsParams, soar: SOARClient, asset: "Asset") -> list[EventOutput]:
     if params.limit is not None and params.limit < 0:
         raise ValueError("'limit' action parameter must be a non-negative integer")
 
@@ -120,11 +112,7 @@ def list_events(
     if params.filter:
         if params.filter.startswith("$"):
             api_params.update(
-                dict(
-                    item.split("=", 1)
-                    for item in params.filter.split("&")
-                    if "=" in item
-                )
+                dict(item.split("=", 1) for item in params.filter.split("&") if "=" in item)
             )
         else:
             api_params["$filter"] = params.filter

@@ -39,12 +39,8 @@ class CopyEmailOutput(ActionOutput):
     parentFolderId: str | None = None
 
 
-@app.action(
-    description="Copy an email to a folder", action_type="generic", read_only=False
-)
-def copy_email(
-    params: CopyEmailParams, soar: SOARClient, asset: Asset
-) -> CopyEmailOutput:
+@app.action(description="Copy an email to a folder", action_type="generic", read_only=False)
+def copy_email(params: CopyEmailParams, soar: SOARClient, asset: Asset) -> CopyEmailOutput:
     helper = MsGraphHelper(soar, asset)
     helper.get_token()
 

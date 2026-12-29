@@ -100,8 +100,7 @@ class _EmailParserLogFilter(Filter):
                 method, status = args[0], args[3]
                 if (
                     isinstance(method, str)
-                    and method
-                    in {"GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"}
+                    and method in {"GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"}
                     and type(status) is int
                     and 100 <= status <= 599
                 ):
@@ -154,9 +153,7 @@ def _email_failure_reason(error: Exception) -> str:
         }.get(status, "service_unavailable" if status >= 500 else "http_error")
         return f"HTTP {status} {reason} ({kind})"
     if isinstance(error, ValidationError):
-        issue = error.errors(
-            include_input=False, include_context=False, include_url=False
-        )[0]
+        issue = error.errors(include_input=False, include_context=False, include_url=False)[0]
         field = next(iter(issue["loc"]), "payload")
         if field not in {
             "rule_title",
@@ -231,9 +228,7 @@ APP_NAME = "Microsoft 365"
 ADMIN_CONSENT_STATE_KEY = "admin_consent_granted"
 
 
-def _poll_orderby(
-    *, is_manual_poll: bool, is_first_run: bool, ingest_manner: str
-) -> str:
+def _poll_orderby(*, is_manual_poll: bool, is_first_run: bool, ingest_manner: str) -> str:
     """Use oldest-first checkpoints after initial ingestion so capped polls cannot skip mail."""
     if not is_manual_poll and not is_first_run:
         return "receivedDateTime asc"
@@ -248,11 +243,7 @@ def _recipient_addresses(recipients: list[dict] | None) -> list[str]:
     """Extract email addresses from a Graph recipient list (toRecipients/ccRecipients/etc)."""
     if not recipients:
         return []
-    return [
-        address
-        for r in recipients
-        if (address := r.get("emailAddress", {}).get("address"))
-    ]
+    return [address for r in recipients if (address := r.get("emailAddress", {}).get("address"))]
 
 
 def _flatten_message_headers(headers: list[dict] | None) -> dict[str, str]:
@@ -262,9 +253,7 @@ def _flatten_message_headers(headers: list[dict] | None) -> dict[str, str]:
     return {h["name"]: h["value"] for h in headers if h.get("name") and h.get("value")}
 
 
-def _email_artifact_cef(
-    email_data: dict, message_id: str | None = None
-) -> tuple[dict, dict]:
+def _email_artifact_cef(email_data: dict, message_id: str | None = None) -> tuple[dict, dict]:
     """Build the Email Artifact cef/cef_types pair from a Graph message resource."""
     to_addresses = _recipient_addresses(email_data.get("toRecipients"))
     cc_addresses = _recipient_addresses(email_data.get("ccRecipients"))
@@ -277,9 +266,7 @@ def _email_artifact_cef(
         "toRecipients": to_addresses,
         "ccRecipients": cc_addresses,
         "bccRecipients": bcc_addresses,
-        "senderEmail": email_data.get("sender", {})
-        .get("emailAddress", {})
-        .get("address"),
+        "senderEmail": email_data.get("sender", {}).get("emailAddress", {}).get("address"),
         "receivedDateTime": email_data.get("receivedDateTime"),
         "sentDateTime": email_data.get("sentDateTime"),
         "bodyPreview": email_data.get("bodyPreview"),
@@ -627,9 +614,7 @@ def test_connectivity(soar: SOARClient, asset: Asset) -> None:
         )
         logger.info(auth_url)
         token = flow.wait_for_authorization()
-        asset.auth_state["non_admin_auth"] = token.model_dump(
-            mode="json", exclude_none=True
-        )
+        asset.auth_state["non_admin_auth"] = token.model_dump(mode="json", exclude_none=True)
         logger.info("Successfully obtained token via authorization code flow")
 
     helper = MsGraphHelper(soar, asset)
@@ -669,17 +654,13 @@ def handle_oauth_result(request: WebhookRequest[Asset]) -> WebhookResponse:
     # Authorization code callback
     code = query_params.get("code")
     if not code:
-        return WebhookResponse.text_response(
-            content="Missing authorization code", status_code=400
-        )
+        return WebhookResponse.text_response(content="Missing authorization code", status_code=400)
 
     oauth_client = SOARAssetOAuthClient(
         OAuthConfig(
             client_id=request.asset.client_id,
             client_secret=request.asset.client_secret,
-            authorization_endpoint=MS_GRAPH_AUTH_URL.format(
-                tenant=request.asset.tenant
-            ),
+            authorization_endpoint=MS_GRAPH_AUTH_URL.format(tenant=request.asset.tenant),
             token_endpoint=MS_GRAPH_TOKEN_URL.format(tenant=request.asset.tenant),
             scope=request.asset.scope.split() if request.asset.scope else [],
         ),
@@ -696,9 +677,7 @@ def handle_oauth_result(request: WebhookRequest[Asset]) -> WebhookResponse:
 def _extract_indicator_artifacts(body: str, asset: Asset) -> Iterator[Artifact]:
     """Yield URL, Domain, IP, and Hash artifacts extracted from an email body."""
     if asset.extract_urls or asset.extract_domains:
-        urls, domains = _extract_urls_domains(
-            body, asset.extract_urls, asset.extract_domains
-        )
+        urls, domains = _extract_urls_domains(body, asset.extract_urls, asset.extract_domains)
         for url in urls:
             yield Artifact(
                 name="URL Artifact",
@@ -734,9 +713,7 @@ def _extract_indicator_artifacts(body: str, asset: Asset) -> Iterator[Artifact]:
 
 
 @app.on_poll()
-def on_poll(
-    params: OnPollParams, soar: SOARClient, asset: Asset
-) -> Iterator[Container | Artifact]:
+def on_poll(params: OnPollParams, soar: SOARClient, asset: Asset) -> Iterator[Container | Artifact]:
     helper = MsGraphHelper(soar, asset)
     helper.get_token()
 
@@ -758,14 +735,10 @@ def on_poll(
         max_emails = params.container_count if params.container_count > 0 else 100
         last_time = None
     else:
-        max_emails = (
-            asset.first_run_max_emails if is_first_run else asset.max_containers
-        )
+        max_emails = asset.first_run_max_emails if is_first_run else asset.max_containers
         last_time = state.get("last_time")
 
-    endpoint = (
-        f"/users/{email_address}/mailFolders/{encode_path_segment(folder_id)}/messages"
-    )
+    endpoint = f"/users/{email_address}/mailFolders/{encode_path_segment(folder_id)}/messages"
     select_fields = ",".join(MSGOFFICE365_SELECT_PARAMETER_LIST)
     api_params = {
         "$select": select_fields,
@@ -816,9 +789,7 @@ def on_poll(
             yield container
 
             cef, cef_types = _email_artifact_cef(email_data, email_id)
-            artifact = Artifact(
-                name="Email Artifact", label="email", cef=cef, cef_types=cef_types
-            )
+            artifact = Artifact(name="Email Artifact", label="email", cef=cef, cef_types=cef_types)
             yield artifact
 
             body = email_data.get("body", {}).get("content", "") or email_data.get(
@@ -837,9 +808,7 @@ def on_poll(
                         if isinstance(eml_content, str):
                             eml_content = eml_content.encode("utf-8")
                         file_hash = hashlib.sha256(eml_content).hexdigest()
-                        subject = (
-                            email_data.get("subject") or f"email_message_{email_id}"
-                        )
+                        subject = email_data.get("subject") or f"email_message_{email_id}"
                         file_name = f"{subject}.eml"
                         vault_id = soar.vault.create_attachment(
                             container.container_id, eml_content, file_name
@@ -897,9 +866,7 @@ def on_poll(
                                         },
                                     )
                                 except Exception as e:
-                                    logger.warning(
-                                        f"Failed to save attachment to vault: {e}"
-                                    )
+                                    logger.warning(f"Failed to save attachment to vault: {e}")
 
                         # Handle itemAttachment (embedded/nested emails)
                         elif att_type == "#microsoft.graph.itemAttachment":
@@ -959,9 +926,7 @@ def on_poll(
                                             "vaultId": vault_id,
                                             "fileName": file_name,
                                             "fileSize": att.get("size"),
-                                            "lastModified": att.get(
-                                                "lastModifiedDateTime"
-                                            ),
+                                            "lastModified": att.get("lastModifiedDateTime"),
                                             "mimeType": att.get("contentType"),
                                             "fileHashSha256": file_hash,
                                         },
@@ -972,14 +937,10 @@ def on_poll(
                                         },
                                     )
                             except Exception as e:
-                                logger.warning(
-                                    f"Failed to save item attachment to vault: {e}"
-                                )
+                                logger.warning(f"Failed to save item attachment to vault: {e}")
 
                 except Exception as e:
-                    logger.warning(
-                        f"Failed to fetch attachments for email {email_id}: {e}"
-                    )
+                    logger.warning(f"Failed to fetch attachments for email {email_id}: {e}")
 
             emails_processed += 1
 
@@ -1029,9 +990,7 @@ def _extract_inner_email(
                 att.content, email_id, include_attachment_content=True
             )
         except Exception as exc:
-            logger.warning(
-                "Attached email could not be parsed: %s", _email_failure_reason(exc)
-            )
+            logger.warning("Attached email could not be parsed: %s", _email_failure_reason(exc))
             continue
 
         outer_headers = outer_parsed.headers
@@ -1084,9 +1043,7 @@ def _download_jmr_original_email(
     if not email_id:
         return None
 
-    message_endpoint = (
-        f"/users/{email_address}/messages/{encode_path_segment(email_id)}"
-    )
+    message_endpoint = f"/users/{email_address}/messages/{encode_path_segment(email_id)}"
     try:
         response = helper.make_rest_call_helper(
             f"{message_endpoint}/attachments", immutable_ids=immutable_ids
@@ -1114,9 +1071,7 @@ def _download_jmr_original_email(
             immutable_ids=immutable_ids,
         )
     except Exception as exc:
-        logger.warning(
-            "JMR embedded email download failed: %s", _email_failure_reason(exc)
-        )
+        logger.warning("JMR embedded email download failed: %s", _email_failure_reason(exc))
         return None
 
     return raw_email.encode("utf-8") if isinstance(raw_email, str) else raw_email
@@ -1135,9 +1090,7 @@ def _extract_jmr_inner_email(
         return None
 
     rfc822_parts = [
-        part
-        for part in outer_mime.iter_parts()
-        if part.get_content_type() == "message/rfc822"
+        part for part in outer_mime.iter_parts() if part.get_content_type() == "message/rfc822"
     ]
     if len(rfc822_parts) != 1:
         child_count = len(rfc822_parts)
@@ -1153,9 +1106,7 @@ def _extract_jmr_inner_email(
             inner_raw, inner_email_id, include_attachment_content=True
         )
     except Exception as exc:
-        logger.warning(
-            "JMR embedded email parsing failed: %s", _email_failure_reason(exc)
-        )
+        logger.warning("JMR embedded email parsing failed: %s", _email_failure_reason(exc))
         return None
 
     outer_headers = outer_parsed.headers
@@ -1211,11 +1162,7 @@ def _build_es_finding(
             immutable_ids=immutable_ids,
         )
         if eml_content:
-            raw_eml = (
-                eml_content.encode("utf-8")
-                if isinstance(eml_content, str)
-                else eml_content
-            )
+            raw_eml = eml_content.encode("utf-8") if isinstance(eml_content, str) else eml_content
             eml_str = (
                 eml_content
                 if isinstance(eml_content, str)
@@ -1230,23 +1177,15 @@ def _build_es_finding(
             )
 
             try:
-                parsed = extract_email_data(
-                    eml_str, email_id, include_attachment_content=True
-                )
+                parsed = extract_email_data(eml_str, email_id, include_attachment_content=True)
 
-                sender = (
-                    email_data.get("from", {})
-                    .get("emailAddress", {})
-                    .get("address", "")
-                )
+                sender = email_data.get("from", {}).get("emailAddress", {}).get("address", "")
 
                 reporter = None
                 outer_parsed = parsed
                 jmr_inner = None
                 is_jmr_wrapper = _is_jmr_wrapper(raw_eml)
-                if is_jmr_wrapper and getattr(
-                    asset, "unwrap_jmr_reported_message", False
-                ):
+                if is_jmr_wrapper and getattr(asset, "unwrap_jmr_reported_message", False):
                     jmr_original = _download_jmr_original_email(
                         helper, email_address, email_id, immutable_ids=immutable_ids
                     )
@@ -1260,11 +1199,7 @@ def _build_es_finding(
                 inner = (
                     jmr_inner[:2]
                     if jmr_inner is not None
-                    else (
-                        None
-                        if is_jmr_wrapper
-                        else _extract_inner_email(outer_parsed, email_id)
-                    )
+                    else (None if is_jmr_wrapper else _extract_inner_email(outer_parsed, email_id))
                 )
                 if inner is not None:
                     parsed, reporter = inner
@@ -1288,12 +1223,12 @@ def _build_es_finding(
                     if jmr_inner is None:
                         attachments.extend(outer_attachments)
 
-                    original_sender = (
-                        _extract_address(parsed.headers.from_address) or ""
-                    )
+                    original_sender = _extract_address(parsed.headers.from_address) or ""
                     inner_subject = parsed.headers.subject
                     if inner_subject:
-                        rule_title = f"{sender} reported email from {original_sender} - {inner_subject}"
+                        rule_title = (
+                            f"{sender} reported email from {original_sender} - {inner_subject}"
+                        )
                     else:
                         date_str = _format_date_fallback(parsed.headers.date)
                         rule_title = f"{sender} reported email from {original_sender} - No subject ({date_str})"
@@ -1303,14 +1238,10 @@ def _build_es_finding(
                         rule_title = f"{sender} reported email - {outer_subject}"
                     else:
                         date_str = _format_date_fallback(parsed.headers.date)
-                        rule_title = (
-                            f"{sender} reported email - No subject ({date_str})"
-                        )
+                        rule_title = f"{sender} reported email - No subject ({date_str})"
 
                 body_text = parsed.body.plain_text or parsed.body.html or ""
-                email_headers = {
-                    k: v for k, v in parsed.to_dict()["headers"].items() if v
-                }
+                email_headers = {k: v for k, v in parsed.to_dict()["headers"].items() if v}
                 finding_urls = parsed.urls
                 if reporter and jmr_inner is None:
                     finding_urls = _merge_email_urls(parsed.urls, outer_parsed.urls)
@@ -1395,9 +1326,7 @@ def on_es_poll(
     last_time = state.get("es_last_time")
     boundary_ids = set(state.get("es_boundary_ids", []))
 
-    endpoint = (
-        f"/users/{email_address}/mailFolders/{encode_path_segment(folder_id)}/messages"
-    )
+    endpoint = f"/users/{email_address}/mailFolders/{encode_path_segment(folder_id)}/messages"
     select_fields = ",".join(MSGOFFICE365_SELECT_PARAMETER_LIST)
     api_params = {
         "$select": select_fields,
@@ -1539,9 +1468,7 @@ def on_es_poll(
 
             if finding is not None:
                 if email_id:
-                    finding.source_record_id = json.dumps(
-                        [email_address.lower(), email_id]
-                    )
+                    finding.source_record_id = json.dumps([email_address.lower(), email_id])
                 yield finding
 
         next_link = resp.get("@odata.nextLink")

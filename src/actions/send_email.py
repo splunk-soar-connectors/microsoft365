@@ -97,16 +97,12 @@ def _parse_vault_ids(attachments: str) -> list[str]:
     return [vault_id.strip() for vault_id in attachments.split(",") if vault_id.strip()]
 
 
-def _resolve_vault_attachments(
-    soar: SOARClient, vault_ids: list[str]
-) -> list[VaultAttachment]:
+def _resolve_vault_attachments(soar: SOARClient, vault_ids: list[str]) -> list[VaultAttachment]:
     resolved = []
     container_id = soar.get_executing_container_id()
 
     for vault_id in vault_ids:
-        attachments = soar.vault.get_attachment(
-            vault_id=vault_id, container_id=container_id
-        )
+        attachments = soar.vault.get_attachment(vault_id=vault_id, container_id=container_id)
         if not attachments:
             attachments = soar.vault.get_attachment(vault_id=vault_id)
         if not attachments:
@@ -114,9 +110,7 @@ def _resolve_vault_attachments(
 
         attachment = attachments[0]
         if attachment.size > MSGOFFICE365_MAX_ATTACHMENT_SIZE:
-            raise ActionFailure(
-                f"Vault entry {vault_id} exceeds the 150 MB attachment limit"
-            )
+            raise ActionFailure(f"Vault entry {vault_id} exceeds the 150 MB attachment limit")
         resolved.append(attachment)
 
     return resolved
@@ -134,9 +128,7 @@ def _upload_small_attachment(
     except OSError as e:
         raise ActionFailure(f"Failed to read Vault entry {attachment.vault_id}") from e
     if len(content) != attachment.size:
-        raise ActionFailure(
-            f"Vault entry {attachment.vault_id} changed while it was being read"
-        )
+        raise ActionFailure(f"Vault entry {attachment.vault_id} changed while it was being read")
 
     endpoint = f"/users/{user_path}/messages/{draft_path}/attachments"
     body = {
@@ -155,9 +147,7 @@ def _upload_large_attachment(
     draft_path: str,
     attachment: VaultAttachment,
 ) -> None:
-    endpoint = (
-        f"/users/{user_path}/messages/{draft_path}/attachments/createUploadSession"
-    )
+    endpoint = f"/users/{user_path}/messages/{draft_path}/attachments/createUploadSession"
     body = {
         "AttachmentItem": {
             "attachmentType": "file",
@@ -167,9 +157,7 @@ def _upload_large_attachment(
             "isInline": False,
         }
     }
-    response = helper.make_rest_call_helper(
-        endpoint, method="post", data=json.dumps(body)
-    )
+    response = helper.make_rest_call_helper(endpoint, method="post", data=json.dumps(body))
     upload_url = response.get("uploadUrl")
     if not upload_url:
         raise ActionFailure(
@@ -179,9 +167,7 @@ def _upload_large_attachment(
     try:
         with attachment.open("rb") as attachment_file:
             for start in range(0, attachment.size, MSGOFFICE365_UPLOAD_CHUNK_SIZE):
-                expected_size = min(
-                    MSGOFFICE365_UPLOAD_CHUNK_SIZE, attachment.size - start
-                )
+                expected_size = min(MSGOFFICE365_UPLOAD_CHUNK_SIZE, attachment.size - start)
                 content = attachment_file.read(expected_size)
                 if len(content) != expected_size:
                     raise ActionFailure(
@@ -210,9 +196,7 @@ def _delete_draft(helper: MsGraphHelper, user_path: str, draft_path: str) -> Non
     action_type="generic",
     read_only=False,
 )
-def send_email(
-    params: SendEmailParams, soar: SOARClient, asset: Asset
-) -> SendEmailOutput:
+def send_email(params: SendEmailParams, soar: SOARClient, asset: Asset) -> SendEmailOutput:
     message = _build_message(params)
     vault_ids = _parse_vault_ids(params.attachments)
     attachments = _resolve_vault_attachments(soar, vault_ids) if vault_ids else []

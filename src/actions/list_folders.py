@@ -40,16 +40,12 @@ class ListFoldersSummary(ActionOutput):
     action_type="investigate",
     read_only=True,
 )
-def list_folders(
-    params: ListFoldersParams, soar: SOARClient, asset: Asset
-) -> list[FolderOutput]:
+def list_folders(params: ListFoldersParams, soar: SOARClient, asset: Asset) -> list[FolderOutput]:
     helper = MsGraphHelper(soar, asset)
     helper.get_token()
 
     if params.folder_id:
-        endpoint = (
-            f"/users/{params.user_id}/mailFolders/{params.folder_id}/childFolders"
-        )
+        endpoint = f"/users/{params.user_id}/mailFolders/{params.folder_id}/childFolders"
     else:
         endpoint = f"/users/{params.user_id}/mailFolders"
 

@@ -25,7 +25,9 @@ MSGRAPH_API_URL = "https://graph.microsoft.com"
 MAX_END_OFFSET_VAL = 2147483646
 MSGOFFICE365_DEFAULT_SCOPE = "https://graph.microsoft.com/.default"
 
-MSGOFFICE365_RUN_CONNECTIVITY_MSG = "Please run test connectivity first to complete authorization flow and generate a token"
+MSGOFFICE365_RUN_CONNECTIVITY_MSG = (
+    "Please run test connectivity first to complete authorization flow and generate a token"
+)
 MSGOFFICE365_WELL_KNOWN_FOLDERS_FILTER = [
     "archive",
     "clutter",
@@ -45,7 +47,9 @@ MSGOFFICE365_WELL_KNOWN_FOLDERS_FILTER = [
     "serverfailures",
     "syncissues",
 ]
-MSGOFFICE365_STATE_FILE_CORRUPT_ERROR = "Error occurred while loading the state file. Resetting the state file with the default format."
+MSGOFFICE365_STATE_FILE_CORRUPT_ERROR = (
+    "Error occurred while loading the state file. Resetting the state file with the default format."
+)
 MSGOFFICE365_INVALID_PERMISSION_ERROR = (
     "Error occurred while saving the newly generated access token in the state file."
 )
@@ -60,17 +64,15 @@ MSGOFFICE365_AUTOMATIC_AUTH_ERROR = "Automatic Authentication requires either Cl
 MSGOFFICE365_CBA_ADMIN_CONSENT_ERROR = (
     "Certificate Based Authorization requires Admin Consent to be Provided"
 )
-MSGOFFICE365_CBA_KEY_ERROR = (
-    "Error occurred while parsing the private key, is it in .PEM format?"
+MSGOFFICE365_CBA_KEY_ERROR = "Error occurred while parsing the private key, is it in .PEM format?"
+MSGOFFICE365_NON_ADMIN_SCOPE_ERROR = (
+    "Please provide scope for non-admin access in the asset configuration for OAuth authentication"
 )
-MSGOFFICE365_NON_ADMIN_SCOPE_ERROR = "Please provide scope for non-admin access in the asset configuration for OAuth authentication"
 
 MSGOFFICE365_DEFAULT_REQUEST_TIMEOUT = 30
 MSGOFFICE365_DEFAULT_NUMBER_OF_RETRIES = 3
 MSGOFFICE365_DEFAULT_RETRY_WAIT_TIME = 60
-MSGOFFICE365_CONTAINER_DESCRIPTION = (
-    "Email ingested using MS Graph API - {last_modified_time}"
-)
+MSGOFFICE365_CONTAINER_DESCRIPTION = "Email ingested using MS Graph API - {last_modified_time}"
 MSGOFFICE365_HTTP_401_STATUS_CODE = "401"
 MSGOFFICE365_INVALID_CLIENT_ID_ERROR_CODE = "AADSTS700016"
 MSGOFFICE365_INVALID_TENANT_ID_FORMAT_ERROR_CODE = "AADSTS900023"
@@ -82,10 +84,10 @@ MSGOFFICE365_ASSET_PARAM_CHECK_LIST_ERROR = [
     MSGOFFICE365_INVALID_TENANT_ID_NOT_FOUND_ERROR_CODE,
 ]
 
-MSGOFFICE365_ERROR_MSG_UNAVAILABLE = "Error msg unavailable. Please check the asset configuration and|or action parameters"
-MSGOFFICE365_VALID_INT_MSG = (
-    "Please provide a valid integer value in the {param} parameter"
+MSGOFFICE365_ERROR_MSG_UNAVAILABLE = (
+    "Error msg unavailable. Please check the asset configuration and|or action parameters"
 )
+MSGOFFICE365_VALID_INT_MSG = "Please provide a valid integer value in the {param} parameter"
 MSGOFFICE365_NON_NEG_NON_ZERO_INT_MSG = (
     "Please provide a valid non-zero positive integer value in the {param} parameter"
 )

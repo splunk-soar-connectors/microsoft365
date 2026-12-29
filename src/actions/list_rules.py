@@ -40,9 +40,7 @@ def render_list_rules(output: list[RuleOutput]) -> dict:
         if item.actions:
             try:
                 actions_data = (
-                    json.loads(item.actions)
-                    if isinstance(item.actions, str)
-                    else item.actions
+                    json.loads(item.actions) if isinstance(item.actions, str) else item.actions
                 )
             except (json.JSONDecodeError, ValueError):
                 actions_data = item.actions
@@ -69,9 +67,7 @@ def render_list_rules(output: list[RuleOutput]) -> dict:
     return {"results": results}
 
 
-def list_rules(
-    params: ListRulesParams, soar: SOARClient, asset: "Asset"
-) -> list[RuleOutput]:
+def list_rules(params: ListRulesParams, soar: SOARClient, asset: "Asset") -> list[RuleOutput]:
     helper = MsGraphHelper(soar, asset)
     helper.get_token()
 

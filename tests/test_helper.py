@@ -43,9 +43,7 @@ def _auth_helper(mocker, token_state):
 
 
 def test_graph_rejection_renews_legacy_token_and_retries_download(mocker):
-    helper, saved = _auth_helper(
-        mocker, {"access_token": "old", "refresh_token": "refresh"}
-    )
+    helper, saved = _auth_helper(mocker, {"access_token": "old", "refresh_token": "refresh"})
     helper.get_token()
     token_response = {
         "access_token": "new",
@@ -69,13 +67,8 @@ def test_graph_rejection_renews_legacy_token_and_retries_download(mocker):
     accepted = Mock(status_code=200, headers={}, text="email contents")
     request = mocker.patch("src.helper.requests.get", side_effect=[rejected, accepted])
 
-    assert (
-        helper.make_rest_call_helper("/me/messages/1/$value", download=True)
-        == "email contents"
-    )
-    assert [
-        call.kwargs["headers"]["Authorization"] for call in request.call_args_list
-    ] == [
+    assert helper.make_rest_call_helper("/me/messages/1/$value", download=True) == "email contents"
+    assert [call.kwargs["headers"]["Authorization"] for call in request.call_args_list] == [
         "Bearer old",
         "Bearer new",
     ]
@@ -121,9 +114,7 @@ def test_renewal_keeps_existing_refresh_token_when_response_omits_it(mocker):
 
 
 def test_failed_renewal_keeps_saved_token_and_does_not_retry_graph(mocker):
-    helper, saved = _auth_helper(
-        mocker, {"access_token": "old", "refresh_token": "refresh"}
-    )
+    helper, saved = _auth_helper(mocker, {"access_token": "old", "refresh_token": "refresh"})
     helper.get_token()
     mocker.patch.object(
         helper,
@@ -243,9 +234,7 @@ def test_pagination_state_survives_interleaved_ordinary_requests(mocker):
 
     helper.make_rest_call_helper("/users", pagination_state=pagination_state)
     helper.make_rest_call_helper("/users/123/messages/456/$value", download=True)
-    helper.make_rest_call_helper(
-        "/users", nextLink=next_link, pagination_state=pagination_state
-    )
+    helper.make_rest_call_helper("/users", nextLink=next_link, pagination_state=pagination_state)
     helper.make_rest_call_helper("/users/123/messages/456/attachments")
 
     with pytest.raises(ActionFailure, match="repeated pagination URL"):

@@ -57,11 +57,7 @@ def unblock_sender(
 
     remaining_rules = list_message_rules(helper, params.email_address)
     if any(rule.get("id") == rule_id for rule in remaining_rules):
-        raise ValueError(
-            "Microsoft 365 still returned the blocking rule after deletion"
-        )
+        raise ValueError("Microsoft 365 still returned the blocking rule after deletion")
 
     soar.set_message(f"Successfully unblocked sender: {params.sender}")
-    return UnblockSenderOutput(
-        message=f"Successfully unblocked sender: {params.sender}"
-    )
+    return UnblockSenderOutput(message=f"Successfully unblocked sender: {params.sender}")

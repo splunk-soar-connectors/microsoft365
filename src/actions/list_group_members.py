@@ -14,9 +14,7 @@ class ListGroupMembersParams(Params):
         primary=True,
         cef_types=["msgoffice365 group id"],
     )
-    limit: int = Param(
-        description="Maximum number of members to return", required=False, default=0
-    )
+    limit: int = Param(description="Maximum number of members to return", required=False, default=0)
 
 
 class GroupMemberOutput(ActionOutput):

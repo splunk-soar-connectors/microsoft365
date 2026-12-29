@@ -32,9 +32,7 @@ class BlockSenderOutput(ActionOutput):
     action_type="contain",
     read_only=False,
 )
-def block_sender(
-    params: BlockSenderParams, soar: SOARClient, asset: Asset
-) -> BlockSenderOutput:
+def block_sender(params: BlockSenderParams, soar: SOARClient, asset: Asset) -> BlockSenderOutput:
     helper = MsGraphHelper(soar, asset)
     helper.get_token()
 
@@ -54,23 +52,14 @@ def block_sender(
         "actions": {"delete": True, "stopProcessingRules": True},
     }
 
-    created_rule = helper.make_rest_call_helper(
-        endpoint, method="post", data=json.dumps(body)
-    )
+    created_rule = helper.make_rest_call_helper(endpoint, method="post", data=json.dumps(body))
     rule_id = created_rule.get("id")
     if not rule_id or created_rule.get("displayName") != display_name:
-        raise ValueError(
-            "Microsoft 365 did not confirm creation of the intended blocking rule"
-        )
+        raise ValueError("Microsoft 365 did not confirm creation of the intended blocking rule")
 
     verified_rule = helper.make_rest_call_helper(f"{endpoint}/{rule_id}")
-    if (
-        verified_rule.get("id") != rule_id
-        or verified_rule.get("displayName") != display_name
-    ):
-        raise ValueError(
-            "Microsoft 365 did not return the intended blocking rule after creation"
-        )
+    if verified_rule.get("id") != rule_id or verified_rule.get("displayName") != display_name:
+        raise ValueError("Microsoft 365 did not return the intended blocking rule after creation")
 
     soar.set_message(f"Successfully blocked sender: {params.sender}")
     return BlockSenderOutput(message=f"Successfully blocked sender: {params.sender}")

@@ -63,6 +63,4 @@ def report_message(
     helper.make_rest_call_helper(endpoint, method="post", data=json.dumps(body))
 
     soar.set_message(f"Successfully reported message as {params.report_action}")
-    return ReportMessageOutput(
-        message=f"Successfully reported message as {params.report_action}"
-    )
+    return ReportMessageOutput(message=f"Successfully reported message as {params.report_action}")

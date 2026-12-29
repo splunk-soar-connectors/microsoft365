@@ -168,9 +168,7 @@ def _save_attachments_to_vault(
                     container_id, file_content, att.get("name", "attachment")
                 )
             except Exception as e:
-                logger.warning(
-                    f"Failed to add attachment '{att.get('name')}' to vault: {e}"
-                )
+                logger.warning(f"Failed to add attachment '{att.get('name')}' to vault: {e}")
         elif helper is not None and message_endpoint is not None:
             att_id = att.get("id", "")
             try:
@@ -183,22 +181,16 @@ def _save_attachments_to_vault(
                 if isinstance(eml_content, str):
                     eml_content = eml_content.encode("utf-8")
                 file_name = f"{att.get('name', 'embedded_email')}.eml"
-                att["vaultId"] = soar.vault.create_attachment(
-                    container_id, eml_content, file_name
-                )
+                att["vaultId"] = soar.vault.create_attachment(container_id, eml_content, file_name)
             except Exception as e:
-                logger.warning(
-                    f"Failed to add item attachment '{att.get('name')}' to vault: {e}"
-                )
+                logger.warning(f"Failed to add item attachment '{att.get('name')}' to vault: {e}")
     return attachments
 
 
 def render_get_email(output: list[GetEmailOutput]) -> dict:
     results = []
     for item in output:
-        from_addr = _extract_email_address(item.from_field) or _extract_email_address(
-            item.sender
-        )
+        from_addr = _extract_email_address(item.from_field) or _extract_email_address(item.sender)
         to_addrs = _extract_recipient_addresses(item.toRecipients)
         attachment_data = _categorize_attachments(item.attachments)
 
@@ -231,24 +223,18 @@ def render_get_email(output: list[GetEmailOutput]) -> dict:
     return {"results": results}
 
 
-def get_email(
-    params: GetEmailParams, soar: SOARClient, asset: "Asset"
-) -> GetEmailOutput:
+def get_email(params: GetEmailParams, soar: SOARClient, asset: "Asset") -> GetEmailOutput:
     helper = MsGraphHelper(soar, asset)
     helper.get_token()
 
-    endpoint = (
-        f"/users/{params.email_address}/messages/{encode_path_segment(params.id)}"
-    )
+    endpoint = f"/users/{params.email_address}/messages/{encode_path_segment(params.id)}"
     resp = helper.make_rest_call_helper(endpoint)
 
     if params.get_headers:
         header_endpoint = f"{endpoint}?$select=internetMessageHeaders"
         header_resp = helper.make_rest_call_helper(header_endpoint)
         headers = header_resp.get("internetMessageHeaders", [])
-        resp["internetMessageHeaders"] = (
-            {h["name"]: h["value"] for h in headers} if headers else {}
-        )
+        resp["internetMessageHeaders"] = {h["name"]: h["value"] for h in headers} if headers else {}
 
     if params.download_attachments and resp.get("hasAttachments"):
         attach_endpoint = f"{endpoint}/attachments"
@@ -259,9 +245,7 @@ def get_email(
 
     if params.download_email:
         try:
-            eml_content = helper.make_rest_call_helper(
-                f"{endpoint}/$value", download=True
-            )
+            eml_content = helper.make_rest_call_helper(f"{endpoint}/$value", download=True)
             if eml_content:
                 if isinstance(eml_content, str):
                     eml_content = eml_content.encode("utf-8")

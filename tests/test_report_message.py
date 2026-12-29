@@ -70,9 +70,7 @@ def test_report_request_uses_existing_api_and_preserves_move_behavior(
     from types import SimpleNamespace
 
     mocker.patch.object(report_module.MsGraphHelper, "get_token")
-    request = mocker.patch.object(
-        report_module.MsGraphHelper, "_make_rest_call", return_value={}
-    )
+    request = mocker.patch.object(report_module.MsGraphHelper, "_make_rest_call", return_value={})
     soar = Mock()
     output = report_module.report_message.__wrapped__(
         ReportMessageParams(
@@ -104,9 +102,7 @@ def test_failed_report_does_not_claim_success_or_try_another_operation(mocker):
     soar = Mock()
     with pytest.raises(ActionFailure, match="403"):
         report_module.report_message.__wrapped__(
-            ReportMessageParams(
-                message_id="message-id", user_id="user-id", report_action="junk"
-            ),
+            ReportMessageParams(message_id="message-id", user_id="user-id", report_action="junk"),
             soar,
             Mock(),
         )

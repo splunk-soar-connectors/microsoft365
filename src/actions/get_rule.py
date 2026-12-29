@@ -65,9 +65,7 @@ def render_get_rule(output: list[GetRuleOutput]) -> dict:
             {
                 "display_name": item.displayName,
                 "action_items": actions_data if isinstance(actions_data, dict) else {},
-                "condition_items": conditions_data
-                if isinstance(conditions_data, dict)
-                else {},
+                "condition_items": conditions_data if isinstance(conditions_data, dict) else {},
             }
         )
 
@@ -86,9 +84,7 @@ def get_rule(params: GetRuleParams, soar: SOARClient, asset: "Asset") -> GetRule
     helper = MsGraphHelper(soar, asset)
     helper.get_token()
 
-    endpoint = (
-        f"/users/{params.user_id}/mailFolders/inbox/messageRules/{params.rule_id}"
-    )
+    endpoint = f"/users/{params.user_id}/mailFolders/inbox/messageRules/{params.rule_id}"
     resp = helper.make_rest_call_helper(endpoint)
 
     resp = serialize_complex_fields(resp, ["conditions", "actions"])

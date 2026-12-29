@@ -33,9 +33,7 @@ class DeleteEventOutput(ActionOutput):
 
 
 @app.action(description="Delete an event", action_type="generic", read_only=False)
-def delete_event(
-    params: DeleteEventParams, soar: SOARClient, asset: Asset
-) -> DeleteEventOutput:
+def delete_event(params: DeleteEventParams, soar: SOARClient, asset: Asset) -> DeleteEventOutput:
     helper = MsGraphHelper(soar, asset)
     helper.get_token()
 

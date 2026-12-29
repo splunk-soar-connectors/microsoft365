@@ -73,9 +73,7 @@ COMPLEX_EMAIL_PROPS_FIELDS = [
 ]
 
 
-@app.action(
-    description="Get properties of an email", action_type="investigate", read_only=True
-)
+@app.action(description="Get properties of an email", action_type="investigate", read_only=True)
 def get_email_properties(
     params: GetEmailPropertiesParams, soar: SOARClient, asset: Asset
 ) -> GetEmailPropertiesOutput:
@@ -106,9 +104,7 @@ def get_email_properties(
         header_endpoint = f"{endpoint}?$select=internetMessageHeaders"
         header_resp = helper.make_rest_call_helper(header_endpoint)
         headers = header_resp.get("internetMessageHeaders", [])
-        resp["internetMessageHeaders"] = (
-            {h["name"]: h["value"] for h in headers} if headers else {}
-        )
+        resp["internetMessageHeaders"] = {h["name"]: h["value"] for h in headers} if headers else {}
 
     if params.download_attachments and resp.get("hasAttachments"):
         attach_endpoint = f"{endpoint}/attachments"

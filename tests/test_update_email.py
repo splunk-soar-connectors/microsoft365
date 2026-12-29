@@ -24,9 +24,7 @@ update_module = importlib.import_module("src.actions.update_email")
         (None, None),
     ],
 )
-def test_update_accepts_category_arrays_and_preserves_strings(
-    mocker, categories, expected
-):
+def test_update_accepts_category_arrays_and_preserves_strings(mocker, categories, expected):
     helper = Mock()
     helper.make_rest_call_helper.return_value = {
         "id": "message-id",
@@ -36,9 +34,7 @@ def test_update_accepts_category_arrays_and_preserves_strings(
     mocker.patch.object(update_module, "MsGraphHelper", return_value=helper)
 
     output = update_module.update_email.__wrapped__(
-        UpdateEmailParams(
-            id="message-id", email_address="analyst@example.com", is_read=False
-        ),
+        UpdateEmailParams(id="message-id", email_address="analyst@example.com", is_read=False),
         Mock(),
         Mock(),
     )
@@ -82,9 +78,7 @@ def test_update_api_error_is_not_reported_as_success(mocker):
     soar = Mock()
     with pytest.raises(ActionFailure, match="403"):
         update_module.update_email.__wrapped__(
-            UpdateEmailParams(
-                id="message-id", email_address="analyst@example.com", is_read=True
-            ),
+            UpdateEmailParams(id="message-id", email_address="analyst@example.com", is_read=True),
             soar,
             Mock(),
         )

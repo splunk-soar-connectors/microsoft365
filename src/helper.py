@@ -85,9 +85,7 @@ def validate_attachment_upload_url(upload_url: str) -> str:
     try:
         port = parsed.port
     except ValueError:
-        raise ActionFailure(
-            "Microsoft Graph returned an untrusted attachment upload URL"
-        ) from None
+        raise ActionFailure("Microsoft Graph returned an untrusted attachment upload URL") from None
     if (
         parsed.scheme.casefold() != "https"
         or (parsed.hostname or "").casefold() != "outlook.office.com"
@@ -97,9 +95,7 @@ def validate_attachment_upload_url(upload_url: str) -> str:
         or parsed.fragment
         or not parsed.path.startswith("/")
     ):
-        raise ActionFailure(
-            "Microsoft Graph returned an untrusted attachment upload URL"
-        )
+        raise ActionFailure("Microsoft Graph returned an untrusted attachment upload URL")
     return upload_url
 
 
@@ -137,9 +133,7 @@ class MsGraphHelper:
         self._refresh_token = None
         self._auth_type = MSGOFFICE365_AUTH_TYPES.get(asset.auth_type, "auto")
         self._number_of_retries = asset.retry_count or 3
-        self._retry_wait_time = (
-            asset.retry_wait_time or MSGOFFICE365_DEFAULT_RETRY_WAIT_TIME
-        )
+        self._retry_wait_time = asset.retry_wait_time or MSGOFFICE365_DEFAULT_RETRY_WAIT_TIME
 
     def _get_auth_state(self) -> dict:
         return dict(self.asset.auth_state.get_all())
@@ -166,9 +160,7 @@ class MsGraphHelper:
                 raise ActionFailure(MSGOFFICE365_CBA_KEY_ERROR) from None
             raise
 
-        res_json = app_client.acquire_token_for_client(
-            scopes=[MSGOFFICE365_DEFAULT_SCOPE]
-        )
+        res_json = app_client.acquire_token_for_client(scopes=[MSGOFFICE365_DEFAULT_SCOPE])
         if error := res_json.get("error"):
             error_message = f"{error}: {res_json.get('error_description')}"
             raise ActionFailure(error_message)
@@ -229,11 +221,7 @@ class MsGraphHelper:
         except (TypeError, ValueError, OverflowError):
             expires_at = None
 
-        if (
-            self._access_token
-            and not force
-            and (expires_at is None or time.time() < expires_at)
-        ):
+        if self._access_token and not force and (expires_at is None or time.time() < expires_at):
             return
 
         started_at = time.time()
@@ -299,9 +287,7 @@ class MsGraphHelper:
                 timeout=MSGOFFICE365_DEFAULT_REQUEST_TIMEOUT,
             )
             if resp.status_code == 429:
-                retry_after = int(
-                    resp.headers.get("Retry-After", self._retry_wait_time)
-                )
+                retry_after = int(resp.headers.get("Retry-After", self._retry_wait_time))
                 time.sleep(min(retry_after, 60))
                 continue
             if resp.status_code != 502:
@@ -335,14 +321,8 @@ class MsGraphHelper:
                     "TokenExpired",
                 }
             ):
-                raise GraphTokenRejected(
-                    f"API Error {resp.status_code}: {error['code']}"
-                )
-            error_msg = (
-                error.get("message", resp.text)
-                if isinstance(error, dict)
-                else str(error)
-            )
+                raise GraphTokenRejected(f"API Error {resp.status_code}: {error['code']}")
+            error_msg = error.get("message", resp.text) if isinstance(error, dict) else str(error)
             raise ActionFailure(f"API Error {resp.status_code}: {error_msg}")
 
         if resp.status_code >= 400:
@@ -372,9 +352,7 @@ class MsGraphHelper:
             api_version = "beta" if beta else "v1.0"
             url = f"{MSGRAPH_API_URL}/{api_version}{endpoint}"
 
-        options = (
-            {"headers": {"Prefer": 'IdType="ImmutableId"'}} if immutable_ids else {}
-        )
+        options = {"headers": {"Prefer": 'IdType="ImmutableId"'}} if immutable_ids else {}
         try:
             return self._make_rest_call(
                 url,
@@ -396,9 +374,7 @@ class MsGraphHelper:
                 **options,
             )
 
-    def upload_attachment_chunk(
-        self, upload_url: str, content: bytes, content_range: str
-    ) -> None:
+    def upload_attachment_chunk(self, upload_url: str, content: bytes, content_range: str) -> None:
         """Upload one chunk to a Graph-provided preauthenticated URL."""
         validate_attachment_upload_url(upload_url)
         headers = {
@@ -434,9 +410,7 @@ class MsGraphHelper:
             time.sleep(min(max(retry_after, 0), 60))
 
         if response.status_code not in (200, 201, 202):
-            raise ActionFailure(
-                f"Attachment upload failed with status {response.status_code}"
-            )
+            raise ActionFailure(f"Attachment upload failed with status {response.status_code}")
 
     def get_folder_id(self, folder_name: str, email_address: str) -> str | None:
         if not folder_name:

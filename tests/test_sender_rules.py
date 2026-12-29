@@ -23,9 +23,7 @@ def test_block_sender_uses_inbox_and_exact_address_condition(mocker):
     mocker.patch.object(block_module, "MsGraphHelper", return_value=helper)
 
     block_module.block_sender.__wrapped__(
-        BlockSenderParams(
-            email_address="mailbox@example.com", sender="sender@example.com"
-        ),
+        BlockSenderParams(email_address="mailbox@example.com", sender="sender@example.com"),
         Mock(),
         Mock(),
     )
@@ -33,8 +31,7 @@ def test_block_sender_uses_inbox_and_exact_address_condition(mocker):
     endpoint, kwargs = helper.make_rest_call_helper.call_args_list[1]
     assert endpoint[0] == "/users/mailbox@example.com/mailFolders/inbox/messageRules"
     assert (
-        '"fromAddresses": [{"emailAddress": {"address": "sender@example.com"}}]'
-        in kwargs["data"]
+        '"fromAddresses": [{"emailAddress": {"address": "sender@example.com"}}]' in kwargs["data"]
     )
 
 
@@ -50,9 +47,7 @@ def test_unblock_sender_rejects_ambiguous_exact_matches(mocker):
 
     with pytest.raises(ValueError, match="Multiple blocking rules"):
         unblock_module.unblock_sender.__wrapped__(
-            UnblockSenderParams(
-                email_address="mailbox@example.com", sender="sender@example.com"
-            ),
+            UnblockSenderParams(email_address="mailbox@example.com", sender="sender@example.com"),
             Mock(),
             Mock(),
         )
@@ -61,20 +56,14 @@ def test_unblock_sender_rejects_ambiguous_exact_matches(mocker):
 def test_unblock_sender_verifies_deleted_rule_is_absent(mocker):
     helper = Mock()
     helper.make_rest_call_helper.side_effect = [
-        {
-            "value": [
-                {"id": "rule-id", "displayName": "Block sender: sender@example.com"}
-            ]
-        },
+        {"value": [{"id": "rule-id", "displayName": "Block sender: sender@example.com"}]},
         {},
         {"value": []},
     ]
     mocker.patch.object(unblock_module, "MsGraphHelper", return_value=helper)
 
     unblock_module.unblock_sender.__wrapped__(
-        UnblockSenderParams(
-            email_address="mailbox@example.com", sender="sender@example.com"
-        ),
+        UnblockSenderParams(email_address="mailbox@example.com", sender="sender@example.com"),
         Mock(),
         Mock(),
     )

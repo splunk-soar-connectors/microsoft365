@@ -38,8 +38,6 @@ def oof_check(params: OofCheckParams, soar: SOARClient, asset: Asset) -> OofChec
     endpoint = f"/users/{params.user_id}/mailboxSettings/automaticRepliesSetting"
     resp = helper.make_rest_call_helper(endpoint)
 
-    resp = serialize_complex_fields(
-        resp, ["scheduledStartDateTime", "scheduledEndDateTime"]
-    )
+    resp = serialize_complex_fields(resp, ["scheduledStartDateTime", "scheduledEndDateTime"])
     soar.set_message("Successfully retrieved out of office status")
     return OofCheckOutput(**resp)

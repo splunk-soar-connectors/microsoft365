@@ -26,18 +26,12 @@ class DeleteRuleOutput(ActionOutput):
     pass
 
 
-@app.action(
-    description="Delete inbox rule by ID", action_type="contain", read_only=False
-)
-def delete_rule(
-    params: DeleteRuleParams, soar: SOARClient, asset: Asset
-) -> DeleteRuleOutput:
+@app.action(description="Delete inbox rule by ID", action_type="contain", read_only=False)
+def delete_rule(params: DeleteRuleParams, soar: SOARClient, asset: Asset) -> DeleteRuleOutput:
     helper = MsGraphHelper(soar, asset)
     helper.get_token()
 
-    endpoint = (
-        f"/users/{params.user_id}/mailFolders/inbox/messageRules/{params.rule_id}"
-    )
+    endpoint = f"/users/{params.user_id}/mailFolders/inbox/messageRules/{params.rule_id}"
     helper.make_rest_call_helper(endpoint, method="delete")
 
     soar.set_message(f"Successfully deleted rule: {params.rule_id}")

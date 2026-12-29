@@ -21,9 +21,7 @@ def test_save_attachments_to_vault_adds_file_attachments_and_records_vault_id():
 
     result = _save_attachments_to_vault(attachments, soar)
 
-    soar.vault.create_attachment.assert_called_once_with(
-        42, b"file contents", "evidence.txt"
-    )
+    soar.vault.create_attachment.assert_called_once_with(42, b"file contents", "evidence.txt")
     assert result[0]["vaultId"] == "vault-id-123"
     assert "contentBytes" not in result[0]
 
@@ -62,9 +60,7 @@ def test_save_attachments_to_vault_downloads_item_attachment_as_eml():
         "/users/user@example.com/messages/msg-1/attachments/att-1/$value",
         download=True,
     )
-    soar.vault.create_attachment.assert_called_once_with(
-        42, b"nested eml bytes", "Fwd: report.eml"
-    )
+    soar.vault.create_attachment.assert_called_once_with(42, b"nested eml bytes", "Fwd: report.eml")
     assert result[0]["vaultId"] == "vault-id-nested"
 
 
@@ -118,9 +114,7 @@ def test_get_email_downloads_attachments_and_returns_vault_id(mocker):
 
     output = get_email(params, soar, Mock())
 
-    soar.vault.create_attachment.assert_called_once_with(
-        7, b"attachment payload", "report.pdf"
-    )
+    soar.vault.create_attachment.assert_called_once_with(7, b"attachment payload", "report.pdf")
     assert '"vaultId": "vault-id-abc"' in output.attachments
 
 
@@ -178,9 +172,7 @@ def test_get_email_downloads_nested_item_attachment_as_eml(mocker):
 
     output = get_email(params, soar, Mock())
 
-    soar.vault.create_attachment.assert_called_once_with(
-        7, b"nested eml bytes", "Fwd: report.eml"
-    )
+    soar.vault.create_attachment.assert_called_once_with(7, b"nested eml bytes", "Fwd: report.eml")
     assert '"vaultId": "vault-id-nested"' in output.attachments
 
 
@@ -206,7 +198,5 @@ def test_get_email_downloads_eml_and_saves_to_vault(mocker):
 
     output = get_email(params, soar, Mock())
 
-    soar.vault.create_attachment.assert_called_once_with(
-        9, b"raw eml bytes", "msg-1.eml"
-    )
+    soar.vault.create_attachment.assert_called_once_with(9, b"raw eml bytes", "msg-1.eml")
     assert output.eml_vault_id == "vault-id-eml"

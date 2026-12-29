@@ -40,12 +40,8 @@ class UpdateEmailOutput(ActionOutput):
     categories: str | None = None
 
 
-@app.action(
-    description="Update properties of an email", action_type="generic", read_only=False
-)
-def update_email(
-    params: UpdateEmailParams, soar: SOARClient, asset: Asset
-) -> UpdateEmailOutput:
+@app.action(description="Update properties of an email", action_type="generic", read_only=False)
+def update_email(params: UpdateEmailParams, soar: SOARClient, asset: Asset) -> UpdateEmailOutput:
     helper = MsGraphHelper(soar, asset)
     helper.get_token()
 
@@ -58,9 +54,7 @@ def update_email(
         body["isRead"] = params.is_read
 
     if not body:
-        raise ValueError(
-            "At least one update parameter (category or is_read) must be provided"
-        )
+        raise ValueError("At least one update parameter (category or is_read) must be provided")
 
     resp = helper.make_rest_call_helper(endpoint, method="patch", data=json.dumps(body))
 

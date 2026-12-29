@@ -8,12 +8,8 @@ from ..helper import GraphPaginationState, MsGraphHelper
 
 
 class ListUsersParams(Params):
-    filter: str = Param(
-        description="Search for specific results", required=False, default=""
-    )
-    limit: int = Param(
-        description="Maximum number of users to return", required=False, default=0
-    )
+    filter: str = Param(description="Search for specific results", required=False, default="")
+    limit: int = Param(description="Maximum number of users to return", required=False, default=0)
 
 
 class UserOutput(ActionOutput):
@@ -29,12 +25,8 @@ class UserOutput(ActionOutput):
     businessPhones: list[str] | None = None
 
 
-@app.action(
-    description="Retrieve a list of users", action_type="investigate", read_only=True
-)
-def list_users(
-    params: ListUsersParams, soar: SOARClient, asset: Asset
-) -> list[UserOutput]:
+@app.action(description="Retrieve a list of users", action_type="investigate", read_only=True)
+def list_users(params: ListUsersParams, soar: SOARClient, asset: Asset) -> list[UserOutput]:
     if params.limit is not None and params.limit < 0:
         raise ValueError("'limit' action parameter must be a non-negative integer")
 

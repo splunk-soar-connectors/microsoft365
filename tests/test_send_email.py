@@ -81,14 +81,10 @@ def test_send_email_resolves_vault_in_container_then_uploads_small_file(mocker):
 
     send_email_function(_params("vault-id"), soar, mocker.Mock())
 
-    soar.vault.get_attachment.assert_called_once_with(
-        vault_id="vault-id", container_id=42
-    )
+    soar.vault.get_attachment.assert_called_once_with(vault_id="vault-id", container_id=42)
     calls = helper.make_rest_call_helper.call_args_list
     assert calls[0].args[0] == "/users/analyst%40example.com/messages"
-    assert calls[1].args[0] == (
-        "/users/analyst%40example.com/messages/draft%2Fid/attachments"
-    )
+    assert calls[1].args[0] == ("/users/analyst%40example.com/messages/draft%2Fid/attachments")
     attachment_body = json.loads(calls[1].kwargs["data"])
     assert attachment_body == {
         "@odata.type": "#microsoft.graph.fileAttachment",
@@ -168,9 +164,7 @@ def test_send_email_uses_upload_session_and_two_mb_chunks(mocker, monkeypatch):
     ]
 
 
-def test_send_email_deletes_incomplete_draft_when_attachment_upload_fails(
-    mocker, monkeypatch
-):
+def test_send_email_deletes_incomplete_draft_when_attachment_upload_fails(mocker, monkeypatch):
     monkeypatch.setattr(send_email_module, "MSGOFFICE365_UPLOAD_SESSION_CUTOFF", 3)
     _, helper = _mock_helper(mocker)
     attachment = FakeVaultAttachment(b"abc")

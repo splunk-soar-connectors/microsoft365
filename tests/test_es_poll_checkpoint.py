@@ -33,13 +33,9 @@ def runtime(monkeypatch, mocker):
     mocker.patch("soar_sdk.decorators._es_poll.sleep")
     asset = make_asset()
     saved = {}
-    mocker.patch.object(
-        app.actions_manager, "load_state", side_effect=lambda: dict(saved)
-    )
+    mocker.patch.object(app.actions_manager, "load_state", side_effect=lambda: dict(saved))
     mocker.patch.object(app.actions_manager, "save_state", side_effect=saved.update)
-    asset._ingest_state = AssetState(
-        app.actions_manager, "ingest", "1", encrypted=False
-    )
+    asset._ingest_state = AssetState(app.actions_manager, "ingest", "1", encrypted=False)
     monkeypatch.setattr(app, "_asset", asset, raising=False)
     monkeypatch.setattr(app, "_es_ingest_config", {"es_security_domain": "threat"})
     monkeypatch.setattr(app.soar_client, "MAX_BULK_FINDINGS", 2)
@@ -49,12 +45,8 @@ def runtime(monkeypatch, mocker):
         SimpleNamespace(get_es_context=lambda: ("https://es.example", "test-token")),
     )
     mocker.patch.object(app.actions_manager, "add_result")
-    mocker.patch.object(
-        app.soar_client, "get", side_effect=AssertionError("SOAR REST called")
-    )
-    mocker.patch.object(
-        app.soar_client, "post", side_effect=AssertionError("SOAR REST called")
-    )
+    mocker.patch.object(app.soar_client, "get", side_effect=AssertionError("SOAR REST called"))
+    mocker.patch.object(app.soar_client, "post", side_effect=AssertionError("SOAR REST called"))
     mocker.patch(
         "soar_sdk.decorators._es_poll._upload_poll_attachments",
         side_effect=lambda client, findings, *args: [[] for _ in findings],
@@ -132,8 +124,7 @@ def test_equal_timestamps_retain_previously_checkpointed_ids(runtime):
     context.asset.ingest_manner = "oldest first"
     timestamp = context.rows["mail-1"]["receivedDateTime"]
     context.rows = {
-        key: {**value, "receivedDateTime": timestamp}
-        for key, value in context.rows.items()
+        key: {**value, "receivedDateTime": timestamp} for key, value in context.rows.items()
     }
     expected = expected_order(context)
     context.failed = expected[2]
@@ -158,14 +149,8 @@ def test_upgrade_preserves_the_id_format_of_a_saved_checkpoint(runtime):
 
     def use_immutable_ids_only_when_requested(endpoint, **kwargs):
         result = request(endpoint, **kwargs)
-        if (
-            kwargs.get("immutable_ids")
-            and isinstance(result, dict)
-            and "value" in result
-        ):
-            result["value"] = [
-                {**row, "id": f"immutable-{row['id']}"} for row in result["value"]
-            ]
+        if kwargs.get("immutable_ids") and isinstance(result, dict) and "value" in result:
+            result["value"] = [{**row, "id": f"immutable-{row['id']}"} for row in result["value"]]
         return result
 
     helper.make_rest_call_helper.side_effect = use_immutable_ids_only_when_requested
@@ -173,8 +158,7 @@ def test_upgrade_preserves_the_id_format_of_a_saved_checkpoint(runtime):
     assert context.sent == ["mail-2", "mail-3", "mail-4", "mail-5", "mail-6"]
     assert context.asset.ingest_state["es_graph_id_format"] == "rest"
     assert not any(
-        call.kwargs.get("immutable_ids")
-        for call in helper.make_rest_call_helper.call_args_list
+        call.kwargs.get("immutable_ids") for call in helper.make_rest_call_helper.call_args_list
     )
 
 
@@ -183,10 +167,7 @@ def test_new_checkpoint_keeps_immutable_ids_across_runs(runtime):
     helper = module.MsGraphHelper.return_value
     assert module.on_es_poll(OnESPollParams())
     assert context.asset.ingest_state["es_graph_id_format"] == "immutable"
-    assert all(
-        call.kwargs["immutable_ids"]
-        for call in helper.make_rest_call_helper.call_args_list
-    )
+    assert all(call.kwargs["immutable_ids"] for call in helper.make_rest_call_helper.call_args_list)
     helper.make_rest_call_helper.reset_mock()
     assert module.on_es_poll(OnESPollParams())
     assert helper.make_rest_call_helper.call_args.kwargs["immutable_ids"]
@@ -232,9 +213,7 @@ def mock_mailbox(context, mocker):
             )
             if "$filter" in query:
                 lower = query["$filter"].removeprefix("receivedDateTime ge ")
-                ids = [
-                    key for key in ids if context.rows[key]["receivedDateTime"] >= lower
-                ]
+                ids = [key for key in ids if context.rows[key]["receivedDateTime"] >= lower]
         result = {"value": [context.rows[key] for key in ids[:3]]}
         if len(ids) > 3:
             link = f"https://graph.microsoft.com/v1.0/page-{len(context.pages)}"
@@ -255,9 +234,7 @@ def test_latest_first_pending_window_survives_new_mail_arrival(runtime):
     context.rows["mail-7"] = {
         "id": "mail-7",
         "subject": "mail-7",
-        "receivedDateTime": (
-            datetime(2026, 11, 13, tzinfo=UTC) + timedelta(minutes=7)
-        ).isoformat(),
+        "receivedDateTime": (datetime(2026, 11, 13, tzinfo=UTC) + timedelta(minutes=7)).isoformat(),
     }
     context.failed = None
     context.sent.clear()
@@ -311,9 +288,7 @@ def test_individual_message_failure_advances_persisted_checkpoint(
             return original(endpoint, **kwargs)
 
         helper.make_rest_call_helper.side_effect = fetch
-    expected = [
-        identifier for identifier in expected_order(context) if identifier != bad_id
-    ]
+    expected = [identifier for identifier in expected_order(context) if identifier != bad_id]
     assert module.on_es_poll(OnESPollParams())
     assert sorted(context.sent) == sorted(expected)
     logs = capsys.readouterr().out
@@ -341,18 +316,14 @@ def test_all_pending_fetch_failures_are_persisted_without_blocking_new_mail(runt
     helper.make_rest_call_helper.side_effect = fetch
     assert module.on_es_poll(OnESPollParams())
     assert context.sent == []
-    assert set(context.asset.ingest_state["es_skipped_message_ids"]) == set(
-        context.rows
-    )
+    assert set(context.asset.ingest_state["es_skipped_message_ids"]) == set(context.rows)
     assert module.on_es_poll(OnESPollParams())
     assert context.sent == []
     assert "es_skipped_message_ids" not in context.asset.ingest_state
     context.rows["mail-7"] = {
         "id": "mail-7",
         "subject": "mail-7",
-        "receivedDateTime": (
-            datetime(2026, 11, 13, tzinfo=UTC) + timedelta(minutes=7)
-        ).isoformat(),
+        "receivedDateTime": (datetime(2026, 11, 13, tzinfo=UTC) + timedelta(minutes=7)).isoformat(),
     }
     assert module.on_es_poll(OnESPollParams())
     assert context.sent == ["mail-7"]

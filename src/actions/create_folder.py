@@ -39,28 +39,20 @@ class CreateFolderOutput(ActionOutput):
     totalItemCount: int | None = None
 
 
-@app.action(
-    description="Create a new mail folder", action_type="generic", read_only=False
-)
-def create_folder(
-    params: CreateFolderParams, soar: SOARClient, asset: Asset
-) -> CreateFolderOutput:
+@app.action(description="Create a new mail folder", action_type="generic", read_only=False)
+def create_folder(params: CreateFolderParams, soar: SOARClient, asset: Asset) -> CreateFolderOutput:
     helper = MsGraphHelper(soar, asset)
     helper.get_token()
 
     parent_folder_id = None
     if params.parent_folder:
         if params.get_folder_id:
-            parent_folder_id = helper.get_folder_id(
-                params.parent_folder, params.email_address
-            )
+            parent_folder_id = helper.get_folder_id(params.parent_folder, params.email_address)
         else:
             parent_folder_id = params.parent_folder
 
     if parent_folder_id:
-        endpoint = (
-            f"/users/{params.email_address}/mailFolders/{parent_folder_id}/childFolders"
-        )
+        endpoint = f"/users/{params.email_address}/mailFolders/{parent_folder_id}/childFolders"
     else:
         endpoint = f"/users/{params.email_address}/mailFolders"
 

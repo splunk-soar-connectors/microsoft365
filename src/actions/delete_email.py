@@ -26,9 +26,7 @@ class DeleteEmailOutput(ActionOutput):
 
 
 @app.action(description="Delete an email", action_type="generic", read_only=False)
-def delete_email(
-    params: DeleteEmailParams, soar: SOARClient, asset: Asset
-) -> DeleteEmailOutput:
+def delete_email(params: DeleteEmailParams, soar: SOARClient, asset: Asset) -> DeleteEmailOutput:
     helper = MsGraphHelper(soar, asset)
     helper.get_token()
 

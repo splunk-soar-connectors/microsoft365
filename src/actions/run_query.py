@@ -124,9 +124,7 @@ def render_run_query(output: list[EmailResult]) -> dict:
     return {"results": results}
 
 
-def run_query(
-    params: RunQueryParams, soar: SOARClient, asset: "Asset"
-) -> list[EmailResult]:
+def run_query(params: RunQueryParams, soar: SOARClient, asset: "Asset") -> list[EmailResult]:
     if params.limit is not None and params.limit <= 0:
         raise ValueError("'limit' action parameter must be a positive integer")
 
@@ -148,13 +146,9 @@ def run_query(
     if params.subject:
         filters.append(f"contains(subject, '{escape_odata_string(params.subject)}')")
     if params.sender:
-        filters.append(
-            f"from/emailAddress/address eq '{escape_odata_string(params.sender)}'"
-        )
+        filters.append(f"from/emailAddress/address eq '{escape_odata_string(params.sender)}'")
     if params.internet_message_id:
-        filters.append(
-            f"internetMessageId eq '{escape_odata_string(params.internet_message_id)}'"
-        )
+        filters.append(f"internetMessageId eq '{escape_odata_string(params.internet_message_id)}'")
 
     search = None
     if params.body:
