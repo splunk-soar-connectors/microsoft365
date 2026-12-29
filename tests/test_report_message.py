@@ -8,7 +8,6 @@ import pytest
 
 from src.actions.report_message import ReportMessageParams
 
-
 report_module = importlib.import_module("src.actions.report_message")
 
 

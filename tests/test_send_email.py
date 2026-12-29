@@ -10,7 +10,6 @@ from soar_sdk.exceptions import ActionFailure
 from src.actions import send_email as send_email_module
 from src.actions.send_email import SendEmailParams, send_email
 
-
 send_email_function = send_email.__wrapped__
 
 

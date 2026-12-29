@@ -17,7 +17,6 @@ from ..consts import (
 )
 from ..helper import MsGraphHelper, encode_path_segment
 
-
 logger = getLogger()
 
 

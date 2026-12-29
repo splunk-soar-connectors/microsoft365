@@ -13,7 +13,6 @@ from soar_sdk.webhooks.models import WebhookRequest
 
 from src.helper import MsGraphHelper
 
-
 app_module = importlib.import_module("src.app")
 REDIRECT_URI = "https://soar.example.com:3500/webhook/microsoft365/42/result"
 TOKEN_ENDPOINT = "https://login.microsoftonline.com/tenant/oauth2/v2.0/token"

@@ -8,7 +8,6 @@ import pytest
 from src.actions.block_sender import BlockSenderParams
 from src.actions.unblock_sender import UnblockSenderParams
 
-
 block_module = importlib.import_module("src.actions.block_sender")
 unblock_module = importlib.import_module("src.actions.unblock_sender")
 

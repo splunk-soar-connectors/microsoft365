@@ -9,7 +9,6 @@ from soar_sdk.polling import diagnose_es_poll
 
 from src.poll_errors import _setup_reason
 
-
 PRIVATE = "private-password private-mailbox https://host/?token=private-token"
 
 

@@ -7,7 +7,6 @@ from soar_sdk.abstract import SOARClient
 from soar_sdk.action_results import ActionOutput
 from soar_sdk.params import Param, Params
 
-
 if TYPE_CHECKING:
     from ..app import Asset
 from ..helper import MsGraphHelper, serialize_complex_fields

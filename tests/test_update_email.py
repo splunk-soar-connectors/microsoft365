@@ -9,7 +9,6 @@ from soar_sdk.exceptions import ActionFailure
 
 from src.actions.update_email import UpdateEmailParams
 
-
 update_module = importlib.import_module("src.actions.update_email")
 
 

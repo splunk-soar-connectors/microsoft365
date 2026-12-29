@@ -35,7 +35,6 @@ from .consts import (
     SERVER_TOKEN_URL,
 )
 
-
 logger = getLogger()
 
 

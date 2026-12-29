@@ -7,7 +7,6 @@ from unittest.mock import Mock
 
 from soar_sdk.models.container import Container
 
-
 app_module = importlib.import_module("src.app")
 
 

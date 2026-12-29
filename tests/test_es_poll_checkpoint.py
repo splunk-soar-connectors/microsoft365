@@ -14,7 +14,6 @@ import pytest
 from soar_sdk.asset_state import AssetState
 from soar_sdk.params import OnESPollParams
 
-
 module = importlib.import_module("src.app")
 
 

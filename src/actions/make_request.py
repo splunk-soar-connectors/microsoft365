@@ -24,7 +24,6 @@ from ..app import Asset, app
 from ..consts import MSGOFFICE365_DEFAULT_REQUEST_TIMEOUT, MSGRAPH_API_URL
 from ..helper import MsGraphHelper
 
-
 logger = getLogger()
 
 

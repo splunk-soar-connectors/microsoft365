@@ -23,7 +23,8 @@ from email.message import Message
 from email.parser import BytesParser
 from email.utils import parseaddr, parsedate_to_datetime
 from html import unescape
-from logging import DEBUG, Filter, LogRecord, getLogger as get_standard_logger
+from logging import DEBUG, Filter, LogRecord
+from logging import getLogger as get_standard_logger
 
 from bs4 import BeautifulSoup
 from pydantic import ValidationError
@@ -67,7 +68,6 @@ from .consts import (
 )
 from .helper import GraphPaginationState, MsGraphHelper, encode_path_segment
 from .poll_errors import _setup_reason
-
 
 logger = getLogger()
 
@@ -1512,7 +1512,6 @@ from .actions import (  # noqa: F401
 # Register actions that use custom views
 from .actions.get_email import get_email, render_get_email
 
-
 app.register_action(
     get_email,
     description="Get an email from the server",
@@ -1523,7 +1522,6 @@ app.register_action(
 )
 
 from .actions.list_events import list_events, render_list_events
-
 
 app.register_action(
     list_events,
@@ -1536,7 +1534,6 @@ app.register_action(
 
 from .actions.get_rule import get_rule, render_get_rule
 
-
 app.register_action(
     get_rule,
     description="Get the properties and relationships of a messageRule object",
@@ -1547,7 +1544,6 @@ app.register_action(
 )
 
 from .actions.list_rules import list_rules, render_list_rules
-
 
 app.register_action(
     list_rules,
@@ -1560,7 +1556,6 @@ app.register_action(
 
 from .actions.resolve_name import render_resolve_name, resolve_name
 
-
 app.register_action(
     resolve_name,
     description="Resolve a name to email addresses",
@@ -1571,7 +1566,6 @@ app.register_action(
 )
 
 from .actions.run_query import render_run_query, run_query
-
 
 app.register_action(
     run_query,
